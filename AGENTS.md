@@ -44,7 +44,7 @@ fluyt（0.5 模型）是一个**共享 Electron 运行时**加一套**构建工�
 just build-libs        编 @fluyt/contract 到 dist/（读契约的配方都先走这条）
 just build-apps        构建 src/apps/* 到 dist-apps/<id>-<version>.fluyt（含 React 构建与纯 JS 打包）
 just compile           编译 runtime（src/runtime/out/main/index.js，只有 main 一个目标）
-just dev <app>         以开发模式跑应用（Vite dev server + Electron；app 是 src/apps/fluyt-<app>）
+just dev <app>         以开发模式跑应用（Vite dev server + Electron；app 是 src/apps/<id>，可省 fluyt- 前缀）
 just start <id>        把 dist-apps/<id>-*.fluyt 解包到 dist-apps/.run/<id> 并用 runtime 跑（最接近装好后的形态）
 just shot [id]         用 runtime 的 --shot 截一帧到 shots/<id>.png
 just test              单测（vitest）
@@ -76,12 +76,11 @@ src/shared/contract  @fluyt/contract  应用形状的唯一判据：清单字段
 src/shared/app-kit   @fluyt/app-kit   内部共享的应用侧壳层（私有，非公开 SDK）：React 挂载、系统主题/语言、
                                        设置/对话框/后端进程 IPC 桥与 preload
 src/shared/components @fluyt/components 内部共享组件库（Radix + Tailwind）
-src/shared/textdecode @fluyt/textdecode 应用共享的文本解码工具
 src/cli              @fluyt/cli       build（构建 React 应用 / 校验纯 JS 应用并打包成 .fluyt）与 dev
 src/runtime          @fluyt/runtime   共享运行时：启动器（读 package.json + 可选 fluyt.json → 数据目录 → 身份 → import 应用 main）；
                                       安装包内嵌 Fluyt Store 首次安装载荷（Windows 安装器 / Linux .deb 包装器铺进 apps/fluyt-store）
 src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @fluyt/cli / 依赖与 build、start 脚本）
-                    纯 JS 应用（fluyt-hello）源码就是可运行目录；React 应用由 @fluyt/cli build 构建到 dist/ 再打包
+                    纯 JS 应用（hello-world）源码就是可运行目录；React 应用由 @fluyt/cli build 构建到 dist/ 再打包
                     fluyt-store 是 tap 客户端（后端在 utilityProcess 里：git 同步 tap、下载校验、装卸/升级/启动、拖入 .fluyt 安装、建快捷方式）
 ```
 
@@ -114,8 +113,8 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @fl
 
 仓内 React 应用源码目录的 `package.json` 声明 `main: "dist/main.js"` 与 `electron` / `@fluyt/cli` 依赖；
 `just build-apps`（`fluyt build`）先构建出 `dist/` 这个可运行 Electron 应用目录，再打包成 `.fluyt`。
-构建完成后在应用目录里 `electron .` 能直接拉起它；纯 JS 的 `fluyt-hello` 不需要构建，源码目录本身就是可运行目录
-（`fluyt build` 直接把它打包成 `dist-apps/fluyt-hello-<version>.fluyt`）。
+构建完成后在应用目录里 `electron .` 能直接拉起它；纯 JS 的 `hello-world` 不需要构建，源码目录本身就是可运行目录
+（`fluyt build` 直接把它打包成 `dist-apps/hello-world-<version>.fluyt`）。
 
 ## 运行时启动一个已安装应用时做什么
 

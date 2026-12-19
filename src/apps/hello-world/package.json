@@ -1,6 +1,6 @@
 {
-  "name": "fluyt-hello",
-  "productName": "Fluyt Hello",
+  "name": "hello-world",
+  "productName": "Hello World",
   "version": "0.1.0",
   "description": "A minimal standard Electron app packaged by Fluyt",
   "main": "main.js",

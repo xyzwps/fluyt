@@ -11,8 +11,7 @@
  *   saveFont {file, b64}   → null            the font copy goes to data/fonts/<file>, re-reading across sessions relies on it
  *   readFont {file}        → base64 | null
  *
- * Bytes always cross the wire as base64 (the line format between the backend and the render side,
- * same trade-off as the reader made):
+ * Bytes always cross the wire as base64 (the line format between the backend and the render side):
  * exported bitmaps and fonts are tens of KB to a few MB, and the extra third costs nothing between local processes.
  *
  * A failed read is not an error: `read` / `readFont` return null and the interface reads its own

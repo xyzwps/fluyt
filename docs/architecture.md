@@ -30,7 +30,7 @@ Removed from the public/developer surface on the `0.5.0-snapshot` branch: `fluyt
 `create-fluyt-app` scaffold, the spec-book / `casecov` machinery, the 0.4 apps, the custom
 `fluyt://` protocol, single-instance forwarding, the identity gate, public `backend.js`
 conventions, CSP injection, projected `fluyt.json` manifests, and the per-app zip/installer split.
-`@fluyt/app-kit`, `@fluyt/components` and `@fluyt/textdecode` survive only as private in-repo shared
+`@fluyt/app-kit` and `@fluyt/components` survive only as private in-repo shared
 code for our own apps — they are not part of the external contract or published SDK.
 
 ## Packages
@@ -39,7 +39,6 @@ code for our own apps — they are not part of the external contract or publishe
 src/shared/contract   @fluyt/contract   shape rules shared by builder, runtime, Store and release tooling
 src/shared/app-kit    @fluyt/app-kit    private app-side shell for our apps (renderer host, system theme/lang, IPC bridge, preload)
 src/shared/components @fluyt/components private shared component library (Radix + Tailwind)
-src/shared/textdecode @fluyt/textdecode private shared text decoding
 src/cli               @fluyt/cli        `build` + `dev` verbs, bin `fluyt`
 src/runtime           @fluyt/runtime    shared runtime (Electron main only, no preload/renderer)
 src/apps/<id>         explicit Electron app project (package.json with electron, @fluyt/cli, deps, build/start scripts)

@@ -17,7 +17,7 @@ can't be bothered to open it. In fluyt, the runtime is installed once, each tool
 ## The 0.5 model
 
 **A Fluyt app is a standard Electron app.** You develop it with whatever Electron scaffolding
-you already use (electron-vite, Electron Forge, or plain JS like the sample `fluyt-hello`).
+you already use (electron-vite, Electron Forge, or plain JS like the sample `hello-world`).
 There is no fluyt SDK, no host DOM, no preload bridge: your main process, preload, renderer and
 window chrome are your own. If `electron <dir>` runs it, fluyt can package and install it —
 without changing a line of app code.
@@ -68,14 +68,13 @@ their shortcuts.
 
 | | Name | What it does |
 | --- | --- | --- |
-| `src/apps/*` | apps | Explicit Electron projects (`package.json` with `electron`, `@fluyt/cli`, app deps and `build`/`start` scripts): React apps built by `fluyt build` into `dist/`, plus the plain-JS sample `fluyt-hello` |
+| `src/apps/*` | apps | Explicit Electron projects (`package.json` with `electron`, `@fluyt/cli`, app deps and `build`/`start` scripts): React apps built by `fluyt build` into `dist/`, plus the plain-JS sample `hello-world` |
 | `src/apps/fluyt-store` | Fluyt Store | The Fluyt app that manages other Fluyt apps from the tap or dropped `.fluyt` files |
 | `src/cli` | `@fluyt/cli` | `fluyt build` (build + package as `.fluyt`) and `fluyt dev` |
 | `src/runtime` | `@fluyt/runtime` | Shared runtime / launcher; its installer carries the Fluyt Store seed |
 | `src/shared/contract` | `@fluyt/contract` | App shape rules shared by builder, runtime, Store and release tooling |
 | `src/shared/app-kit` | `@fluyt/app-kit` | Private shared app-side shell for our own apps (renderer host, auto theme/language, IPC bridge, settings, dialogs, backend process) |
 | `src/shared/components` | `@fluyt/components` | Private shared component library (Radix + Tailwind) |
-| `src/shared/textdecode` | `@fluyt/textdecode` | Private shared text-decoding helper |
 
 ## How to use it
 
@@ -132,7 +131,7 @@ directly to users (they drag it into Fluyt Store). In this repo the sample app r
 
 ```bash
 just build-apps                            # packages src/apps/* into dist-apps/<id>-<version>.fluyt
-just shot fluyt-hello                      # unpacks the .fluyt under the runtime and screenshots it
+just shot hello-world                      # unpacks the .fluyt under the runtime and screenshots it
 ```
 
 No file on the runtime side changes when you add an app.
@@ -145,8 +144,8 @@ Requires Windows or Linux, Node.js `^20.19.0 || >=22.12.0`, [pnpm](https://pnpm.
 pnpm install
 just build-apps    # packages the apps into dist-apps/*.fluyt
 just compile       # builds the runtime main process
-just dev dago              # Vite dev server + Electron for a React app
-just start fluyt-hello     # unpacks the .fluyt and runs it under the runtime
+just dev wsld              # Vite dev server + Electron for a React app
+just start hello-world     # unpacks the .fluyt and runs it under the runtime
 just check         # typecheck + unit tests
 just build         # runtime package (Windows NSIS .exe / Linux .deb) with bundled Fluyt Store payload
 ```

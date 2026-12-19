@@ -3,7 +3,7 @@
  * (main.tsx + main.ts + optional backend.ts, using `@fluyt/app-kit`) into a runnable
  * Electron app directory at `<app-dir>/dist`, then package it as `<out>/<id>-<version>.fluyt`.
  *
- * A plain Electron app directory (no main.tsx, e.g. fluyt-hello) is validated and
+ * A plain Electron app directory (no main.tsx, e.g. hello-world) is validated and
  * packaged directly — no framework build.
  */
 

@@ -59,18 +59,17 @@ compile: build-libs
     rm -rf src/runtime/out
     {{vite}} build src/runtime
 
-# 开发模式跑应用：just dev dago（只接受 src/apps/fluyt-<app> 的短名）
+# 开发模式跑应用：just dev wsld（app 是 src/apps 下的目录名，可省 fluyt- 前缀）
 dev app: build-libs
-    test -d "src/apps/fluyt-{{app}}" || { echo "unknown app: {{app}} (available: $(ls src/apps | sed 's/^fluyt-//' | tr '\n' ' '))" >&2; exit 1; }
-    node src/cli/bin/fluyt.mjs dev "src/apps/fluyt-{{app}}"
+    dir="src/apps/fluyt-{{app}}"; [ -d "$dir" ] || dir="src/apps/{{app}}"; test -d "$dir" || { echo "unknown app: {{app}} (available: $(ls src/apps | sed 's/^fluyt-//' | tr '\n' ' '))" >&2; exit 1; }; node src/cli/bin/fluyt.mjs dev "$dir"
 
-# 把 .fluyt 解包并用 runtime 跑：just start fluyt-hello
+# 把 .fluyt 解包并用 runtime 跑：just start hello-world
 start id: compile build-apps
     node code/unpack-fluyt.mjs "{{id}}" --dist-apps "{{justfile_directory()}}/dist-apps"
     {{electron}} src/runtime "{{justfile_directory()}}/dist-apps/.run/{{id}}"
 
 # 截图一帧验产物：just shot [id]
-shot id='fluyt-hello': compile build-apps
+shot id='hello-world': compile build-apps
     mkdir -p shots
     node code/unpack-fluyt.mjs "{{id}}" --dist-apps "{{justfile_directory()}}/dist-apps"
     {{electron}} src/runtime --shot "{{justfile_directory()}}/shots/{{id}}.png" "{{justfile_directory()}}/dist-apps/.run/{{id}}"

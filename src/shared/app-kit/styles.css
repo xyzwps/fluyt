@@ -67,7 +67,7 @@ body {
   user-select: none;
 }
 
-/* reader prose needs selectable text */
+/* prose needs selectable text */
 .selectable {
   user-select: text;
 }
