@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { build as esbuild } from 'esbuild'
-import { WINDOWS_ICON_NAME } from '@fluyt/contract'
+import { WINDOWS_ICON_NAME, LINUX_ICON_NAME, FLUYT_CONFIG_NAME } from '@fluyt/contract'
 
 export const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' blob: 'unsafe-inline'; " +
@@ -81,7 +81,8 @@ export function writeDistApp(source, srcPkg, built) {
   writeFileSync(join(built, 'package.json'), JSON.stringify(outPkg, null, 2) + '\n')
   const icon = join(source, WINDOWS_ICON_NAME)
   if (existsSync(icon)) copyFileSync(icon, join(built, WINDOWS_ICON_NAME))
-  const titlebarIcon = join(source, 'icon.png')
-  if (existsSync(titlebarIcon)) copyFileSync(titlebarIcon, join(built, 'icon.png'))
-  if (existsSync(join(source, 'fluyt.json'))) copyFileSync(join(source, 'fluyt.json'), join(built, 'fluyt.json'))
+  const linuxIcon = join(source, LINUX_ICON_NAME)
+  if (existsSync(linuxIcon)) copyFileSync(linuxIcon, join(built, LINUX_ICON_NAME))
+  const config = join(source, FLUYT_CONFIG_NAME)
+  if (existsSync(config)) copyFileSync(config, join(built, FLUYT_CONFIG_NAME))
 }

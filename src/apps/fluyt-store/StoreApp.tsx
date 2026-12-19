@@ -10,13 +10,14 @@ import {
   type TapRuntimeEntry
 } from '@fluyt/contract'
 import { Button, Input, SettingsGroup, Spinner, Tabs, TabsList, TabsTrigger } from '@fluyt/components'
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent, type JSX } from 'react'
 import { STR } from './lang'
-import './fluyt-shop.css'
+import './fluyt-store.css'
 
 /**
- * Shop: browse the tap (a git repository), install/upgrade/uninstall/launch apps through the
- * tap's release assets, and upgrade Fluyt Runtime.
+ * Store: browse the tap (a git repository), install/upgrade/uninstall/launch apps from the
+ * tap or from dropped `.fluyt` files, recreate shortcuts for manually unpacked apps, and
+ * upgrade Fluyt Runtime.
  */
 
 const DEFAULT_TAP_SOURCE = 'git@github.com:xyzwps/fluyt-tap.git'
@@ -52,7 +53,7 @@ function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
-export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
+export default function StoreApp({ api }: { api: AppApi }): JSX.Element {
   const { t } = useDict(STR)
 
   const [page, setPage] = useState<Page>('store')
@@ -71,9 +72,11 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [platform, setPlatform] = useState<PlatformId | 'unknown'>('windows')
+  const [dragging, setDragging] = useState(false)
 
   const requestRef = useRef(0)
   const noticeTimerRef = useRef<number | null>(null)
+  const dragDepthRef = useRef(0)
 
   function showNotice(text: string): void {
     if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current)
@@ -176,6 +179,87 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
     }
   }
 
+  async function installFiles(files: File[]): Promise<void> {
+    if (busy !== null) return
+    const packages = files.filter((file) => file.name.toLowerCase().endsWith('.fluyt'))
+    if (packages.length === 0) {
+      setError(t('drop.onlyFluyt'))
+      return
+    }
+    setBusy('install-file')
+    setError(null)
+    setNotice(null)
+    try {
+      let last: InstallResult | null = null
+      for (const file of packages) {
+        const path = api.files.pathFor(file)
+        if (!path) throw new Error(t('drop.onlyFluyt'))
+        const result = await api.backend.invoke<InstallResult>('app:installFile', { path })
+        if (result.restarting) {
+          showNotice(t('notice.selfRestarting', { version: result.version }))
+          window.setTimeout(() => {
+            void api.window.close()
+          }, 1000)
+          return
+        }
+        last = result
+      }
+      if (last !== null) showNotice(t('notice.installed', { name: last.name, version: last.version }))
+      await refresh(source)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function hasFiles(event: DragEvent<HTMLDivElement>): boolean {
+    return Array.from(event.dataTransfer.types).includes('Files')
+  }
+
+  function onDragEnter(event: DragEvent<HTMLDivElement>): void {
+    if (!hasFiles(event)) return
+    event.preventDefault()
+    dragDepthRef.current += 1
+    if (busy === null) setDragging(true)
+  }
+
+  function onDragOver(event: DragEvent<HTMLDivElement>): void {
+    if (!hasFiles(event)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = busy === null ? 'copy' : 'none'
+  }
+
+  function onDragLeave(event: DragEvent<HTMLDivElement>): void {
+    if (!hasFiles(event)) return
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
+    if (dragDepthRef.current === 0) setDragging(false)
+  }
+
+  function onDrop(event: DragEvent<HTMLDivElement>): void {
+    if (!hasFiles(event)) return
+    event.preventDefault()
+    dragDepthRef.current = 0
+    setDragging(false)
+    if (busy !== null) return
+    void installFiles(Array.from(event.dataTransfer.files))
+  }
+
+  async function createShortcutFor(app: InstalledApp): Promise<void> {
+    if (busy !== null) return
+    setBusy(`shortcut:${app.id}`)
+    setError(null)
+    setNotice(null)
+    try {
+      await api.backend.invoke('app:createShortcut', { id: app.id })
+      showNotice(t('notice.shortcutCreated', { name: app.name }))
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+
   async function launchInstalled(app: InstalledApp): Promise<void> {
     if (busy !== null) return
     setBusy(`launch:${app.id}`)
@@ -265,11 +349,11 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
       onSettingsOpenChange={setSettingsOpen}
       settingsExtra={
         <SettingsGroup>
-          <div className="shop-settings__source">
-            <div className="shop-settings__source-head">
+          <div className="store-settings__source">
+            <div className="store-settings__source-head">
               <div>
-                <div className="shop-settings__title">{t('source.title')}</div>
-                <div className="shop-settings__desc">{t('source.description')}</div>
+                <div className="store-settings__title">{t('source.title')}</div>
+                <div className="store-settings__desc">{t('source.description')}</div>
               </div>
               <Button
                 type="button"
@@ -282,7 +366,7 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
             </div>
             <Input
               data-test="source-input"
-              className="shop-settings__input"
+              className="store-settings__input"
               value={sourceDraft}
               spellCheck={false}
               onChange={(e) => setSourceDraft(e.target.value)}
@@ -290,24 +374,31 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
                 if (e.key === 'Enter') void saveSource()
               }}
             />
-            {sourceError !== null && <div className="shop-settings__error">{sourceError}</div>}
+            {sourceError !== null && <div className="store-settings__error">{sourceError}</div>}
           </div>
         </SettingsGroup>
       }
     >
-      <div className="shop">
-        <div className="shop__bar">
+      <div
+        className="store"
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      >
+        {dragging && <div className="store__drop">{t('drop.hint')}</div>}
+        <div className="store__bar">
           <Tabs value={page} onValueChange={(next) => setPage(next as Page)}>
             <TabsList>
               <TabsTrigger value="store">{t('nav.store')}</TabsTrigger>
               <TabsTrigger value="installed">{t('nav.installed')}</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="shop__bar-end">
+          <div className="store__bar-end">
             {page === 'store' && (
               <Input
-                className="shop__search"
-                data-test="shop-search"
+                className="store__search"
+                data-test="store-search"
                 placeholder={t('search.placeholder')}
                 value={query}
                 spellCheck={false}
@@ -317,26 +408,26 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
             <IconButton
               icon="refresh"
               label={t('action.refresh')}
-              testId="shop-refresh"
+              testId="store-refresh"
               disabled={loading || busy !== null}
               onClick={() => void refresh(source)}
             />
           </div>
         </div>
 
-        <div className="shop__body">
+        <div className="store__body">
           {notice !== null && (
-            <div className="shop__banner shop__banner--ok" data-test="shop-notice">
+            <div className="store__banner store__banner--ok" data-test="store-notice">
               {notice}
             </div>
           )}
           {error !== null && (
-            <div className="shop__banner shop__banner--error" data-test="shop-error">
+            <div className="store__banner store__banner--error" data-test="store-error">
               {error}
             </div>
           )}
           {(tap?.warnings ?? []).map((warning, i) => (
-            <div key={i} className="shop__banner shop__banner--warn">
+            <div key={i} className="store__banner store__banner--warn">
               {warning}
             </div>
           ))}
@@ -349,9 +440,11 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
           )}
 
           {page === 'store' && tap !== null && (
-            <ul className="shop__list">
+            <>
+              <div className="store__hint">{t('drop.hint')}</div>
+              <ul className="store__list">
               {shownApps.length === 0 && (
-                <li className="shop__empty">{tap.apps.length === 0 ? t('state.emptyStore') : t('state.emptySearch')}</li>
+                <li className="store__empty">{tap.apps.length === 0 ? t('state.emptyStore') : t('state.emptySearch')}</li>
               )}
               {shownApps.map((entry) => {
                 const installedVersion = installedMap.get(entry.id) ?? null
@@ -365,28 +458,28 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
                 const installing = busy === `install:${entry.id}`
                 const upgrading = busy === `upgrade:${entry.id}`
                 return (
-                  <li key={entry.id} className="shop__item" data-test={`store-${entry.id}`}>
-                    <div className="shop__item-icon">
+                  <li key={entry.id} className="store__item" data-test={`store-${entry.id}`}>
+                    <div className="store__item-icon">
                       {icon ? <img src={icon} alt="" draggable={false} /> : <span>{(entry.name || entry.id).slice(0, 1).toUpperCase()}</span>}
                     </div>
-                    <div className="shop__item-main">
-                      <div className="shop__item-head">
-                        <span className="shop__item-name">{entry.name}</span>
-                        <span className="shop__item-id">{entry.id}</span>
-                        {mismatch && <span className="shop__tag shop__tag--dim">{t('badge.otherPlatform')}</span>}
+                    <div className="store__item-main">
+                      <div className="store__item-head">
+                        <span className="store__item-name">{entry.name}</span>
+                        <span className="store__item-id">{entry.id}</span>
+                        {mismatch && <span className="store__tag store__tag--dim">{t('badge.otherPlatform')}</span>}
                       </div>
-                      {entry.description && <div className="shop__item-desc">{entry.description}</div>}
+                      {entry.description && <div className="store__item-desc">{entry.description}</div>}
                     </div>
-                    <div className="shop__item-side">
-                      <span className="shop__item-version">{entry.version}</span>
+                    <div className="store__item-side">
+                      <span className="store__item-version">{entry.version}</span>
                       {installedVersion === null ? (
-                        <span className="shop__tag shop__tag--dim">{t('badge.notInstalled')}</span>
+                        <span className="store__tag store__tag--dim">{t('badge.notInstalled')}</span>
                       ) : upgradable ? (
-                        <span className="shop__tag shop__tag--accent">
+                        <span className="store__tag store__tag--accent">
                           {t('badge.upgradable', { from: installedVersion, to: entry.version })}
                         </span>
                       ) : (
-                        <span className="shop__tag shop__tag--ok">{t('badge.installed')}</span>
+                        <span className="store__tag store__tag--ok">{t('badge.installed')}</span>
                       )}
                       {!mismatch && installedVersion === null && (
                         <Button
@@ -416,33 +509,34 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
                 )
               })}
             </ul>
+            </>
           )}
 
           {page === 'installed' && (
             <>
-              <div className="shop__section">
-                <div className="shop__section-title">{t('section.runtime')}</div>
-                <div className="shop__item" data-test="installed-runtime">
-                  <div className="shop__item-main">
-                    <div className="shop__item-head">
-                      <span className="shop__item-name">{t('runtime.name')}</span>
+              <div className="store__section">
+                <div className="store__section-title">{t('section.runtime')}</div>
+                <div className="store__item" data-test="installed-runtime">
+                  <div className="store__item-main">
+                    <div className="store__item-head">
+                      <span className="store__item-name">{t('runtime.name')}</span>
                     </div>
-                    <div className="shop__item-desc">
+                    <div className="store__item-desc">
                       {runtimeInstalled !== null
                         ? t('installed.version', { version: runtimeInstalled })
                         : t('state.noRuntime')}
                     </div>
                   </div>
-                  <div className="shop__item-side">
-                    {tapRuntime !== null && <span className="shop__item-version">{tapRuntime.version}</span>}
+                  <div className="store__item-side">
+                    {tapRuntime !== null && <span className="store__item-version">{tapRuntime.version}</span>}
                     {runtimeCmp !== null &&
                       tapRuntime !== null &&
                       (runtimeCmp > 0 ? (
-                        <span className="shop__tag shop__tag--accent">
+                        <span className="store__tag store__tag--accent">
                           {t('badge.runtimeUpgradable', { from: runtimeInstalled ?? '', to: tapRuntime.version })}
                         </span>
                       ) : (
-                        <span className="shop__tag shop__tag--ok">{t('badge.runtimeLatest')}</span>
+                        <span className="store__tag store__tag--ok">{t('badge.runtimeLatest')}</span>
                       ))}
                     {tapRuntime !== null && runtimeUpgradable && (
                       <Button
@@ -459,29 +553,29 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
                 </div>
               </div>
 
-              <div className="shop__section">
-                <div className="shop__section-title">
+              <div className="store__section">
+                <div className="store__section-title">
                   {t('section.apps', { count: inventory?.apps.length ?? 0 })}
                 </div>
                 {(inventory?.apps.length ?? 0) === 0 ? (
-                  <div className="shop__empty">{t('state.emptyInstalled')}</div>
+                  <div className="store__empty">{t('state.emptyInstalled')}</div>
                 ) : (
-                  <ul className="shop__list">
+                  <ul className="store__list">
                     {(inventory?.apps ?? []).map((app) => {
                       const tapEntry = tapById.get(app.id) ?? null
                       const cmp = tapEntry !== null ? compareVersions(tapEntry.version, app.version) : null
                       const upgradable = cmp !== null && cmp > 0
                       return (
-                        <li key={app.id} className="shop__item" data-test={`installed-${app.id}`}>
-                          <div className="shop__item-main">
-                            <div className="shop__item-head">
-                              <span className="shop__item-name">{app.name}</span>
-                              <span className="shop__item-id">{app.id}</span>
+                        <li key={app.id} className="store__item" data-test={`installed-${app.id}`}>
+                          <div className="store__item-main">
+                            <div className="store__item-head">
+                              <span className="store__item-name">{app.name}</span>
+                              <span className="store__item-id">{app.id}</span>
                             </div>
                           </div>
-                          <div className="shop__item-side">
-                            <span className="shop__item-version">{app.version}</span>
-                            <div className="shop__item-actions">
+                          <div className="store__item-side">
+                            <span className="store__item-version">{app.version}</span>
+                            <div className="store__item-actions">
                               <Button
                                 type="button"
                                 size="sm"
@@ -491,6 +585,16 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
                                 onClick={() => void launchInstalled(app)}
                               >
                                 {busy === `launch:${app.id}` ? t('action.launching') : t('action.launch')}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                data-test={`shortcut-${app.id}`}
+                                disabled={busy !== null}
+                                onClick={() => void createShortcutFor(app)}
+                              >
+                                {busy === `shortcut:${app.id}` ? t('action.creatingShortcut') : t('action.createShortcut')}
                               </Button>
                               {tapEntry !== null && upgradable && (
                                 <Button
@@ -503,12 +607,12 @@ export default function ShopApp({ api }: { api: AppApi }): JSX.Element {
                                   {busy === `upgrade:${app.id}` ? t('action.upgrading') : t('action.upgrade')}
                                 </Button>
                               )}
-                              {app.id !== 'fluyt-shop' && (
+                              {app.id !== 'fluyt-store' && (
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  className="shop__danger"
+                                  className="store__danger"
                                   data-test={`uninstall-${app.id}`}
                                   disabled={busy !== null}
                                   onClick={() => void uninstallInstalled(app)}

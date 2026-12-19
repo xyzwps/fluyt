@@ -4,14 +4,14 @@
  * the network layer, and what stayed on the window side is gathered here.
  *
  * Not one line of network and not one touch of disk lives in this file: it is all
- * "how to phrase this sentence, is this name acceptable". The wording is part of the
- * contract (the book pins these very sentences), so they live here, not in components.
+ * "how to phrase this sentence, is this name acceptable". The wording lives here,
+ * not in components, so every caller shares one phrasing.
  */
 
 /** The server-side single-copy ceiling: 5 GB (the S3 CopyObject contract; compatible endpoints copy it) */
 export const COPY_SOURCE_LIMIT = 5 * 1024 * 1024 * 1024
 
-/** What the UI reads when the one-copy limit is exceeded: both numbers must be present (criterion OS-049) */
+/** What the UI reads when the one-copy limit is exceeded: both numbers must be present */
 export function copyTooBigText(bytes: number): string {
   return `This object is ${formatSize(bytes)}, over the 5 GB server-side single-copy limit; it cannot be renamed`
 }

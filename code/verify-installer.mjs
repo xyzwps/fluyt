@@ -6,8 +6,8 @@
  *   2. whether it looks like a Windows NSIS installer or a Debian package (ar header + dpkg-deb metadata);
  *   3. whether the .sha256 next to it is written (for shipping against transfer tampering);
  *   4. whether the runtime payload stays pure — resources/ must not carry any app — while the
- *      bundled Fluyt Shop first-install seed sits in its platform-specific place (Windows next to
- *      the runtime; Linux under /usr/share/fluyt/fluyt-shop);
+ *      bundled Fluyt Store first-install seed sits in its platform-specific place (Windows next to
+ *      the runtime; Linux under /usr/share/fluyt/fluyt-store);
  *   5. whether the Linux package carries the expected system layout (/opt/fluyt, /usr/bin launchers,
  *      desktop entry) and no leftover install.sh / fluyt-apps;
  *   6. whether runtime's own output has no renderer target, and no launcher channel left in it.
@@ -73,12 +73,12 @@ if (process.platform === 'win32') {
   console.log(`✓ sidecar     ${expected}.sha256`)
   console.log(`✓ portable    ${unpackedExe ? 'main exe present in win-unpacked' : 'win-unpacked lacks the main exe (does not affect setup.exe)'}`)
 
-  /* ---------------- 5. Pure runtime resources + bundled Fluyt Shop payload ----------------
+  /* ---------------- 5. Pure runtime resources + bundled Fluyt Store payload ----------------
    *
    * apps live under ~/.fluyt/apps/<id>, never inside the runtime's resources/. The one
-   * package exception is Fluyt Shop: the runtime installer carries the built Shop directory
-   * next to the runtime as a first-install payload and moves it into apps\fluyt-shop (or
-   * removes it when an existing Shop is kept). Any app inside resources/ is still a regression.
+   * package exception is Fluyt Store: the runtime installer carries the built Store directory
+   * next to the runtime as a first-install payload and moves it into apps\fluyt-store (or
+   * removes it when an existing Store is kept). Any app inside resources/ is still a regression.
    */
   const appsDir = existsSync(unpackedDir) ? join(unpackedDir, 'resources', 'fluyt-apps') : null
   if (appsDir && existsSync(appsDir)) {
@@ -90,11 +90,11 @@ if (process.platform === 'win32') {
     const extra = readdirSync(join(unpackedDir, 'resources')).filter((n) => n !== 'app.asar' && n !== 'elevate.exe')
     if (extra.length > 0) fail(`resources/ contains things it must not: ${extra.join(', ')}`)
   }
-  const shopManifest = join(unpackedDir, 'fluyt-shop', 'fluyt.json')
-  if (!existsSync(shopManifest)) {
-    fail('win-unpacked lacks the bundled Fluyt Shop payload (fluyt-shop/fluyt.json); build it before packaging')
+  const storePkg = join(unpackedDir, 'fluyt-store', 'package.json')
+  if (!existsSync(storePkg)) {
+    fail('win-unpacked lacks the bundled Fluyt Store payload (fluyt-store/package.json); build it before packaging')
   }
-  console.log('✓ pure runtime  resources/ holds only app.asar and elevate.exe; Fluyt Shop payload bundled for first install')
+  console.log('✓ pure runtime  resources/ holds only app.asar and elevate.exe; Fluyt Store payload bundled for first install')
 } else if (process.platform === 'linux') {
   const debs = readdirSync(release).filter((n) => /^fluyt-runtime_.*_amd64\.deb$/.test(n))
   if (debs.length === 0) fail('no runtime .deb in release/, run just build-runtime first')
@@ -140,9 +140,9 @@ if (process.platform === 'win32') {
     'opt/fluyt/fluyt-runtime',
     'opt/fluyt/resources/app.asar',
     'usr/bin/fluyt-runtime',
-    'usr/bin/fluyt-shop',
-    'usr/share/fluyt/fluyt-shop/fluyt.json',
-    'usr/share/applications/fluyt-fluyt-shop.desktop',
+    'usr/bin/fluyt-store',
+    'usr/share/fluyt/fluyt-store/package.json',
+    'usr/share/applications/fluyt-fluyt-store.desktop',
     'usr/share/icons/hicolor/256x256/apps/fluyt-runtime.png'
   ]
   for (const path of required) {
@@ -150,8 +150,8 @@ if (process.platform === 'win32') {
   }
   if (names.some((n) => n.includes('fluyt-apps'))) fail('the runtime package must not carry apps: fluyt-apps exists')
   if (names.some((n) => /(^|\/)install\.sh$/.test(n))) fail('the runtime package must not carry install.sh')
-  if (names.some((n) => n === 'opt/fluyt/fluyt-shop' || n.startsWith('opt/fluyt/fluyt-shop/'))) {
-    fail('the runtime payload must not carry apps: opt/fluyt/fluyt-shop exists')
+  if (names.some((n) => n === 'opt/fluyt/fluyt-store' || n.startsWith('opt/fluyt/fluyt-store/'))) {
+    fail('the runtime payload must not carry apps: opt/fluyt/fluyt-store exists')
   }
   const resourceTop = new Set(
     names
@@ -169,11 +169,11 @@ if (process.platform === 'win32') {
     if (runtimeLink !== '/opt/fluyt/fluyt-runtime') {
       fail(`${expected} /usr/bin/fluyt-runtime points at ${runtimeLink}, expected /opt/fluyt/fluyt-runtime`)
     }
-    const desktop = readFileSync(join(extracted, 'usr', 'share', 'applications', 'fluyt-fluyt-shop.desktop'), 'utf8')
-    if (!desktop.includes('Exec=/usr/bin/fluyt-shop')) fail(`${expected} desktop entry does not launch /usr/bin/fluyt-shop`)
-    const wrapper = readFileSync(join(extracted, 'usr', 'bin', 'fluyt-shop'), 'utf8')
-    if (!wrapper.includes('FLUYT_SHOP_SEED') || !wrapper.includes('/usr/share/fluyt/fluyt-shop')) {
-      fail(`${expected} /usr/bin/fluyt-shop does not seed Shop from /usr/share/fluyt/fluyt-shop`)
+    const desktop = readFileSync(join(extracted, 'usr', 'share', 'applications', 'fluyt-fluyt-store.desktop'), 'utf8')
+    if (!desktop.includes('Exec=/usr/bin/fluyt-store')) fail(`${expected} desktop entry does not launch /usr/bin/fluyt-store`)
+    const wrapper = readFileSync(join(extracted, 'usr', 'bin', 'fluyt-store'), 'utf8')
+    if (!wrapper.includes('FLUYT_STORE_SEED') || !wrapper.includes('/usr/share/fluyt/fluyt-store')) {
+      fail(`${expected} /usr/bin/fluyt-store does not seed Store from /usr/share/fluyt/fluyt-store`)
     }
   } finally {
     rmSync(extracted, { recursive: true, force: true })
@@ -184,7 +184,7 @@ if (process.platform === 'win32') {
   console.log(`✓ SHA256      ${sha256}`)
   console.log(`✓ sidecar     ${expected}.sha256`)
   console.log(`✓ metadata    package fluyt-runtime ${packageVersion} (${architecture})`)
-  console.log(`✓ contents    /opt/fluyt runtime + /usr/bin launchers + Shop seed + desktop entry; resources/app.asar only`)
+  console.log(`✓ contents    /opt/fluyt runtime + /usr/bin launchers + Store seed + desktop entry; resources/app.asar only`)
 } else {
   fail(`verify-installer does not support ${process.platform}`)
 }

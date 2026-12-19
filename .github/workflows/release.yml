@@ -1,7 +1,7 @@
 name: release
 
 # Manual release: publish the npm base packages if their version is new, build the runtime
-# (bundling Fluyt Shop for first install) on Windows and Linux, publish per-artifact GitHub
+# (bundling Fluyt Store for first install) on Windows and Linux, publish per-artifact GitHub
 # Releases (skipping tags that already exist), and merge the entries into the tap repository.
 #
 # Secrets:
@@ -12,9 +12,9 @@ name: release
 #   runtime-v<version>        fluyt-runtime-Setup-<version>-x64.exe
 #                             fluyt-runtime_<debian-version>_amd64.deb (+ .sha256 each,
 #                             Debian versions turn semver prerelease '-' into '~');
-#                             installing the runtime also seeds its bundled Fluyt Shop
-#   app-<id>-v<version>       <id>-<version>.zip (+ .sha256); all other apps are installed
-#                             through Fluyt Shop
+#                             installing the runtime also seeds its bundled Fluyt Store
+#   app-<id>-v<version>       <id>-<version>.fluyt (+ .sha256); all other apps are installed
+#                             through Fluyt Store
 #
 # The steps call the repo scripts and binaries directly; `just` is a local-dev convenience
 # and is not installed on GitHub runners.
@@ -64,7 +64,7 @@ jobs:
           set -euo pipefail
           node code/build-libs.mjs
           rm -rf release dist-apps src/runtime/out
-          node src/cli/bin/fluyt.mjs build src/apps/fluyt-shop --out dist-apps
+          node src/cli/bin/fluyt.mjs build src/apps/fluyt-store --out dist-apps
           pnpm --filter @fluyt/runtime exec electron-vite build
           if [ "$PLATFORM" = "windows" ]; then
             pnpm --filter @fluyt/runtime exec electron-builder --win nsis
@@ -171,9 +171,8 @@ jobs:
             gh release edit "$runtime_tag" --draft=false
           fi
 
-          for dir in dist-apps/*/; do
-            id=$(basename "$dir")
-            version=$(node -p "require('./dist-apps/${id}/fluyt.json').version")
+          while read -r id version; do
+            [ -n "$id" ] || continue
             tag="app-${id}-v${version}"
             if gh release view "$tag" >/dev/null 2>&1; then
               echo "skip $tag: release already exists"
@@ -183,10 +182,10 @@ jobs:
               --title "${id} v${version}" \
               --notes "fluyt app ${id} ${version}"
             gh release upload "$tag" \
-              "release/zips/${id}-${version}.zip" \
-              "release/zips/${id}-${version}.zip.sha256"
+              "release/apps/${id}-${version}.fluyt" \
+              "release/apps/${id}-${version}.fluyt.sha256"
             gh release edit "$tag" --draft=false
-          done
+          done < <(node -p "require('./release/tap-payload/apps.json').map((e) => e.id + ' ' + e.version).join('\\n')")
 
       - name: Update the tap repository
         shell: bash

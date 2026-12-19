@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tutorial · Build your Electron app</title>
-    <meta name="description" content="Build a standard Electron app, stage it as an installable directory with one CLI, and wrap it in a per-user installer." />
+    <meta name="description" content="Build a standard Electron app, package it as a .fluyt file with one CLI, and install it through Fluyt Store." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./assets/site.css" />
   </head>
@@ -36,10 +36,10 @@
         <header class="page-hero">
           <div class="eyebrow">Tutorial</div>
           <h1>Build your Electron app</h1>
-          <p class="page-lede">Start from a minimal app <code>electron .</code> can launch and walk through build, installer and launch in four steps.</p>
+          <p class="page-lede">Start from a minimal app <code>electron .</code> can launch and walk through packaging, installing and running in four steps.</p>
           <div class="meta-row">
             <span class="meta-chip">4 steps</span>
-            <span class="meta-chip">Windows · NSIS</span>
+            <span class="meta-chip">Windows · Linux</span>
             <span class="meta-chip">Node.js ^20.19 || &gt;=22.12</span>
           </div>
         </header>
@@ -48,51 +48,50 @@
       <div class="wrap docs-layout">
         <nav class="toc" aria-label="On this page">
           <a href="#prep">Before you start</a>
-          <a href="#what">What an Fluyt app is</a>
+          <a href="#what">What a Fluyt app is</a>
           <a href="#app">Step 1 · Make a runnable Electron app</a>
-          <a href="#build">Step 2 · Build it</a>
-          <a href="#installer">Step 3 · Build and run the installer</a>
+          <a href="#build">Step 2 · Package it as .fluyt</a>
+          <a href="#install">Step 3 · Install and run it with Fluyt Store</a>
           <a href="#launch">Step 4 · What the runtime does at launch</a>
           <a href="#rules">Reference</a>
         </nav>
 
         <article class="doc">
           <p>
-            This walkthrough builds a minimal Electron app, stages it as an installable app directory with one CLI,
-            and wraps that directory in a per-user installer. Fluyt does not change how you write Electron: everything
-            in the app is ordinary Electron code.
+            This walkthrough builds a minimal Electron app, packages it as a <code>.fluyt</code> file with one CLI,
+            and installs it through Fluyt Store. Fluyt does not change how you write Electron: everything in the app is
+            ordinary Electron code.
           </p>
 
           <h2 class="sub" id="prep">Before you start</h2>
           <ul>
             <li>
-              Install the Fluyt Runtime: <code>fluyt-runtime-Setup-&lt;version&gt;-x64.exe</code>
-              (download address: TBD). It installs per-user into <code>%USERPROFILE%\.fluyt\runtime</code>; no admin
-              rights.
+              Install the Fluyt Runtime: on Windows <code>fluyt-runtime-Setup-&lt;version&gt;-x64.exe</code>
+              (download address: TBD), which installs for all users under <code>C:\Program Files</code> or for the
+              current user under <code>%LocalAppData%\Programs</code>; on Linux the
+              <code>fluyt-runtime_&lt;debian-version&gt;_amd64.deb</code> package installed with
+              <code>dpkg</code> / <code>apt</code> under <code>/opt/fluyt</code>. Installing the runtime also
+              installs Fluyt Store.
             </li>
-            <li>
-              The runtime and installers are Windows-only today because development has only been done on Windows;
-              Linux and macOS support is in development. This walkthrough uses Windows paths and NSIS.
-            </li>
+            <li>macOS is not adapted yet.</li>
             <li>Node.js <code>^20.19.0 || &gt;=22.12.0</code> (needed by the CLI).</li>
-            <li>For the installer step only: NSIS (<code>winget install nsis.nsis</code>).</li>
           </ul>
 
-          <h2 class="sub" id="what">What an Fluyt app is</h2>
+          <h2 class="sub" id="what">What a Fluyt app is</h2>
           <p>
             A runnable Electron app directory — exactly the directory <code>electron &lt;dir&gt;</code> launches.
-            Fluyt adds nothing you have to write: its only optional input is a source <code>fluyt.json</code>
+            Fluyt adds nothing you have to write: its only optional config is a source <code>fluyt.json</code>
             carrying <code>{ "platforms": ["windows"] }</code> (<code>windows</code> / <code>macos</code> /
-            <code>linux</code>; omitted means all platforms).
+            <code>linux</code>; omitted or <code>null</code> means all platforms).
           </p>
           <p>
             The app id is the <code>package.json</code> <code>name</code> (1–32 characters: starts with a lowercase
             letter, then lowercase letters, digits and hyphens only), so no command takes an id argument. If the app
-            already puts a multi-size <code>icon.ico</code> at its directory root, Fluyt reuses it as-is for the
-            taskbar and shortcut icons; without one the app still builds, installs and runs with the runtime default icon.
-            <code>fluyt build</code> reads <code>package.json</code>, checks the directory, copies it to
-            <code>dist-apps/&lt;id&gt;/</code> and writes the projected <code>fluyt.json</code> at that directory's
-            root. It never builds a plain Electron project and never edits your code.
+            already puts a multi-size <code>icon.ico</code> at its directory root, Fluyt reuses it as-is for Windows
+            taskbar and shortcut icons (an optional <code>icon.png</code> does the same for Linux desktop launchers);
+            without one the app still builds, installs and runs with the default icon. <code>fluyt build</code> reads
+            <code>package.json</code>, checks the directory, and writes the packaged file — it never builds a plain
+            Electron project and never edits your code.
           </p>
 
           <h2 class="sub" id="app">Step 1 · Make a runnable Electron app</h2>
@@ -136,76 +135,57 @@ app.on('window-all-closed', () => {
           <p>
             Before building, check that the directory runs on its own: <code>npx electron .</code> (or your own start
             script) should open your window. That directory — the one <code>electron &lt;dir&gt;</code> launches — is
-            what Fluyt stages and installs.
+            what Fluyt packages and installs.
           </p>
 
-          <h2 class="sub" id="build">Step 2 · Build it</h2>
+          <h2 class="sub" id="build">Step 2 · Package it as .fluyt</h2>
           <p>Run the builder inside the app directory:</p>
           <pre><code>$ npx @fluyt/cli build
-built my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo</code></pre>
+packaged my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo-0.1.0.fluyt</code></pre>
           <p>
             Or pass another directory and output folder:
-            <code>npx @fluyt/cli build &lt;app-dir&gt; --out dist-apps</code>. The staged app directory is written to
-            <code>&lt;out&gt;/&lt;id&gt;</code>; the default output folder is <code>dist-apps</code>.
+            <code>npx @fluyt/cli build &lt;app-dir&gt; --out dist-apps</code>. The package is written to
+            <code>&lt;out&gt;/&lt;id&gt;-&lt;version&gt;.fluyt</code>; the default output folder is
+            <code>dist-apps</code>.
           </p>
           <p>
-            There is no archive: <code>dist-apps/my-todo/</code> is your runnable app directory copied as-is, with one
-            projected <code>fluyt.json</code> written at its root:
+            A <code>.fluyt</code> file is a zip with one root folder named by the app id:
           </p>
-          <pre><code>{
-  "schemaVersion": 1,
-  "id": "my-todo",
-  "name": "My Todo",
-  "version": "0.1.0"
-}</code></pre>
+          <pre><code>my-todo-0.1.0.fluyt
+  my-todo/
+    package.json
+    main.js
+    index.html</code></pre>
           <p>
-            Do not hand-write that manifest. Change <code>package.json</code> (or the optional source
-            <code>fluyt.json</code>) and build again. The checks are all-or-nothing: a bad id shape, a missing
-            <code>main</code> or an unknown field in the source <code>fluyt.json</code> stops the build with every
-            reason listed.
+            There is no projected manifest: <code>fluyt.json</code> is only the optional source config above and is
+            copied as-is. Installing is simply unzipping the file into <code>~/.fluyt/apps</code>, which produces
+            <code>~/.fluyt/apps/my-todo/</code>. The checks are all-or-nothing: a bad id shape, a missing
+            <code>main</code> or an unknown field in <code>fluyt.json</code> stops the build with every reason listed.
           </p>
 
-          <h2 class="sub" id="installer">Step 3 · Build and run the installer</h2>
-          <p>
-            Wrap the staged app directory in a per-user NSIS installer. The CLI looks for <code>makensis</code> on <code>PATH</code>;
-            you can also point at it with <code>--makensis &lt;path&gt;</code> or the
-            <code>FLUYT_MAKENSIS</code> environment variable.
-          </p>
-          <pre><code>$ winget install nsis.nsis
-$ npx @fluyt/cli installer dist-apps/my-todo
-installer built: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe
-SHA256 …
-installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre>
-          <p>
-            Default output: <code>release/apps/&lt;id&gt;-Setup-&lt;version&gt;.exe</code>, with a
-            <code>.sha256</code> file beside it.
-          </p>
-          <p>You can run the staged app directory directly with the runtime before making an installer:</p>
-          <pre><code>"%USERPROFILE%\.fluyt\runtime\Fluyt Runtime.exe" dist-apps\my-todo</code></pre>
-          <p>What the installer does:</p>
+          <h2 class="sub" id="install">Step 3 · Install and run it with Fluyt Store</h2>
+          <p>There are two ways to publish and two ways to install:</p>
           <ul>
             <li>
-              Looks for the runtime at <code>%USERPROFILE%\.fluyt\runtime</code> (or <code>FLUYT_PATH</code>) and
-              stops loudly if it is missing — an app installer never re-ships the runtime.
+              Publish by adding the app's information to the <code>fluyt-tap</code> repository, or send the
+              <code>.fluyt</code> file directly to users.
             </li>
             <li>
-              Per-user, no admin: lays the app directory directly into
-              <code>%USERPROFILE%\.fluyt\apps\my-todo\</code> (replacing any previous install wholesale). If the
-              app carries <code>icon.ico</code> at its directory root, the installer reuses it for the wizard, the
-              shortcuts and the uninstall entry.
-            </li>
-            <li>
-              Leaves one shortcut on the Desktop and one in the Start Menu, targeting
-              <code>Fluyt Runtime.exe</code> with that installed app directory as the argument.
-            </li>
-            <li>
-              On uninstall removes only <code>%USERPROFILE%\.fluyt\apps\my-todo\</code> and the shortcuts;
-              <code>%USERPROFILE%\.fluyt\data\my-todo\</code> is left alone.
+              Install by picking the app from Fluyt Store's app list, or drag the <code>.fluyt</code> file into Fluyt
+              Store.
             </li>
           </ul>
           <p>
-            Double-clicking the shortcut opens the window directly, with no confirmation step. There is no code signing,
-            so Windows SmartScreen may stop the first run once — click “Run anyway”.
+            Fluyt Store lays the app into <code>~/.fluyt/apps/my-todo/</code> and creates its desktop shortcut (called
+            a launcher on Linux; we call them shortcuts uniformly). Launch it from the shortcut — the window opens
+            directly, with no confirmation step. There is no code signing yet, so Windows SmartScreen may stop the
+            first run once — click “Run anyway”.
+          </p>
+          <p>
+            Because installation is just unzipping, you can also unzip the <code>.fluyt</code> file into
+            <code>~/.fluyt/apps</code> by hand. Such an install has no shortcut yet; open Fluyt Store and recreate the
+            app's shortcut there. Uninstalling removes the app directory and shortcut/launcher, and leaves
+            <code>~/.fluyt/data/&lt;id&gt;</code> alone. There is no command-line app manager.
           </p>
 
           <h2 class="sub" id="launch">Step 4 · What the runtime does at launch</h2>
@@ -214,23 +194,26 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
             before your own <code>main</code> runs:
           </p>
           <ol>
-            <li>Reads <code>fluyt.json</code> from the app directory root and validates it; refuses an app built for another platform.</li>
+            <li>
+              Reads <code>package.json</code> and the optional <code>fluyt.json</code> from the app directory root and
+              validates them; refuses an app built for another platform.
+            </li>
             <li>
               Sets the app name and points <code>app.getPath('userData')</code> at
-              <code>%USERPROFILE%\.fluyt\data\&lt;id&gt;</code> — a standard app reading <code>userData</code> lands
-              there without knowing Fluyt exists.
+              <code>~/.fluyt/data/&lt;id&gt;</code> — a standard app reading <code>userData</code> lands there without
+              knowing Fluyt exists.
             </li>
             <li>
-              Flattens the optional <code>icon.ico</code> to <code>%USERPROFILE%\.fluyt\icons\&lt;id&gt;.ico</code>
-              and gives every window the app's own Windows taskbar identity.
+              Flattens the optional <code>icon.ico</code> to <code>~/.fluyt/icons/&lt;id&gt;.ico</code> (and
+              <code>icon.png</code> on Linux) and gives every window the app's own taskbar / desktop identity.
             </li>
             <li>
-              Runs your <code>package.json</code> <code>main</code> straight from
-              <code>%USERPROFILE%\.fluyt\apps\&lt;id&gt;</code>.
+              Runs your <code>package.json</code> <code>main</code> straight from <code>~/.fluyt/apps/&lt;id&gt;</code>,
+              with the app's own arguments and identity.
             </li>
             <li>
-              Nothing is unpacked at launch: the installed app directory is the build output itself, so startup only
-              reads the manifest and the app's own files.
+              Nothing is unpacked at launch: the installed app directory is already the unpacked package, so startup
+              only reads its metadata and the app's own files.
             </li>
           </ol>
           <p>
@@ -244,22 +227,28 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
           </div>
 
           <h2 class="sub" id="rules">Reference</h2>
-          <p>Where things live under the user's profile:</p>
-          <pre><code>%USERPROFILE%\.fluyt\
-  runtime\                     the shared runtime (Fluyt Runtime.exe)
-  apps\&lt;id&gt;\                   installed app directory (the staged build output)
-  data\&lt;id&gt;\                    your app's userData — survives uninstall
-  icons\&lt;id&gt;.ico                flattened taskbar icon (only when the app carries icon.ico)</code></pre>
+          <p>Where things live under the user's home:</p>
+          <pre><code>~/.fluyt/                       (Windows: %USERPROFILE%\.fluyt\)
+  apps/&lt;id&gt;/                    installed app directory (unzipped from .fluyt)
+  data/&lt;id&gt;/                    your app's userData — survives uninstall
+  icons/&lt;id&gt;.ico                flattened Windows taskbar icon (only when the app carries icon.ico)
+  icons/&lt;id&gt;.png                flattened Linux desktop icon (only when the app carries icon.png)
+  staging/                      Store download / install scratch space
+  runtime.json                  runtime version marker</code></pre>
+          <p>
+            The runtime itself lives outside that tree: on Windows under <code>C:\Program Files</code> (all users)
+            or <code>%LocalAppData%\Programs</code> (current user); on Linux under <code>/opt/fluyt</code> with
+            <code>/usr/bin/fluyt-runtime</code>.
+          </p>
           <p>
             For the React app projects inside this repository itself, <code>fluyt build</code> also runs the
             Vite/esbuild build (they import our private <code>@fluyt/app-kit</code>), and <code>fluyt dev</code> runs
-            them in development. For a standard Electron app, <code>build</code> and <code>installer</code> are the whole
+            them in development. For a standard Electron app, <code>build</code> plus Fluyt Store is the whole
             workflow.
           </p>
 
           <p class="doc-foot">
-            Commands and outputs follow the current CLI as of 2026-12-17; long paths and the installer hash are
-            shortened with <code>…</code>.
+            Commands and outputs follow the 0.5 CLI; long paths are shortened with <code>…</code>.
           </p>
         </article>
       </div>
@@ -279,7 +268,7 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
               </svg>
               <span>Fluyt</span>
             </a>
-            <p>Installs the Electron runtime once and installs any standard Electron app as a small per-user app.</p>
+            <p>Installs the Electron runtime once; Fluyt apps ship as small <code>.fluyt</code> packages managed by Fluyt Store.</p>
           </div>
           <div class="foot-cols">
             <div class="foot-col">
@@ -295,7 +284,7 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
         </div>
         <div class="foot-bottom">
           <span>Fluyt · MIT licensed</span>
-          <span>Electron runtime · Windows preview</span>
+          <span>Electron runtime · Windows &amp; Linux</span>
         </div>
       </div>
     </footer>

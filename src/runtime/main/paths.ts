@@ -5,13 +5,16 @@ import { join } from 'node:path'
  * One tree: `~/.fluyt` (or `FLUYT_HOME` when set — dev and shot runs isolate there).
  *
  *   ~/.fluyt/
- *     runtime/                       Windows per-user runtime install (Linux uses the system .deb: /opt/fluyt + /usr/bin/fluyt-runtime)
  *     runtime.json                   the running runtime's version marker ({ "version": "..." })
- *     apps/<id>/                     the installed app directory (Windows installer / Linux Shop launcher seeds Fluyt Shop; Shop lays down other apps)
+ *     apps/<id>/                     the installed app directory (runtime seeds Fluyt Store; Store lays down other apps)
  *     data/<id>/                     the app's userData (settings, browser profile, its files)
  *     icons/<id>.ico                 the Windows taskbar icon handed to the shell
  *     icons/<id>.png                 the Linux desktop icon copied from the app
  *     logs/                          the app's own logs (the app writes them; the runtime keeps none)
+ *
+ * The runtime itself is not under ~/.fluyt: Windows installs it under Program Files
+ * (all users) or %LocalAppData%\Programs (current user); Linux uses the system .deb
+ * (/opt/fluyt + /usr/bin/fluyt-runtime).
  */
 export function fluytHome(): string {
   const override = process.env.FLUYT_HOME

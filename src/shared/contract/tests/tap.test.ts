@@ -4,7 +4,7 @@ import {
   tapAppsProblems,
   tapEntryMatchProblems,
   tapRuntimeProblems,
-  type PackageManifest,
+  type AppInfo,
   type TapAppEntry
 } from '@fluyt/contract'
 
@@ -15,7 +15,7 @@ const appEntry = (over: Record<string, unknown> = {}) => ({
   name: 'My App',
   description: 'does things',
   version: '1.0.0',
-  url: 'https://github.com/xyzwps/fluyt/releases/download/app-my-app-v1.0.0/my-app-1.0.0.zip',
+  url: 'https://github.com/xyzwps/fluyt/releases/download/app-my-app-v1.0.0/my-app-1.0.0.fluyt',
   sha256: sha('a'),
   size: 1234,
   ...over
@@ -100,13 +100,13 @@ describe('tapEntryMatchProblems', () => {
   const entry = appEntry({ platforms: ['windows'] }) as unknown as TapAppEntry
 
   it('passes when id, version and platforms agree', () => {
-    const manifest: PackageManifest = { schemaVersion: 1, id: 'my-app', name: 'My App', version: '1.0.0', platforms: ['windows'] }
-    expect(tapEntryMatchProblems(manifest, entry)).toEqual([])
+    const app: AppInfo = { id: 'my-app', name: 'My App', version: '1.0.0', platforms: ['windows'] }
+    expect(tapEntryMatchProblems(app, entry)).toEqual([])
   })
 
   it('reports disagreeing id, version and platforms', () => {
-    const manifest: PackageManifest = { schemaVersion: 1, id: 'other', name: 'Other', version: '2.0.0' }
-    const problems = tapEntryMatchProblems(manifest, entry).join('\n')
+    const app: AppInfo = { id: 'other', name: 'Other', version: '2.0.0' }
+    const problems = tapEntryMatchProblems(app, entry).join('\n')
     expect(problems).toContain('id')
     expect(problems).toContain('version')
     expect(problems).toContain('platforms')

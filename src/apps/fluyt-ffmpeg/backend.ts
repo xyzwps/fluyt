@@ -1,13 +1,13 @@
 /**
- * The FFmpeg app's own backend: this file finds and launches the ffmpeg executable itself; the runtime does not know it.
+ * The FFmpeg app's own backend: this file finds and launches the ffmpeg executable itself; @fluyt/app-kit does not know it.
  *
- * It ships inside the package as `backend.js` (the pack pipeline bundles this file to the package root);
- * the runtime only starts it as a Node process and feeds calls in; `child_process` on this line is an
+ * It ships inside the package as `backend.js` (`fluyt build` bundles this file to the package root);
+ * @fluyt/app-kit starts it as a Node process and feeds calls in; `child_process` on this line is an
  * ordinary capability, not a privilege.
  *
- * The wire and its rules (contract in the fluyt docs' backend section):
- *   - The FIRST thing after start is `{ ready: true }`; only then does the runtime feed calls in;
- *   - the runtime sends `{ seq, method, payload }`; the reply is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ * The wire and its rules (the @fluyt/app-kit backend protocol):
+ *   - The FIRST thing after start is `{ ready: true }`; only then does the app shell feed calls in;
+ *   - the app shell sends `{ seq, method, payload }`; the reply is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
  *   - work that must stream to the UI pushes actively via `{ event: true, method, payload }` — `invoke` waits
  *     only 30 s for a reply while transcoding easily runs tens of minutes, so `start` answers on submission
  *     and completion arrives as a `job:exit` event.

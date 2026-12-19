@@ -1,8 +1,8 @@
 import { t, type Dict, type Lang } from '@fluyt/app-kit'
 
 /**
- * Icon Helper's own words: en is the wording pinned verbatim by the IC book, zh is its counterpart.
- * The machinery (detection, switcher, persistence) is the SDK's; this file only holds sentences.
+ * Icon Helper's own words: en is the canonical wording, zh is its counterpart.
+ * The machinery (detection, switcher, persistence) is @fluyt/app-kit's; this file only holds sentences.
  */
 export const STR: Dict = {
   en: {
@@ -108,8 +108,8 @@ export const STR: Dict = {
   }
 }
 
-/** Sentences thrown verbatim by the pure modules (ico.ts / rasterize.ts): the IC book pins the English,
- * so the throwing code keeps speaking it and the UI translates at display time */
+/** Sentences thrown verbatim by the pure modules (ico.ts / rasterize.ts): the throwing code keeps
+ * the English canonical wording and the UI translates at display time */
 const PASS_THROUGH: Array<{ re: RegExp; key: string; vars?: (m: RegExpMatchArray) => Record<string, unknown> }> = [
   { re: /^An ico needs at least one frame\.$/, key: 'pt.icoMin' },
   { re: /^Frame size must be between 1 and (\d+) px, got (-?\d+)$/, key: 'pt.icoSize', vars: (m) => ({ max: m[1], got: m[2] }) },

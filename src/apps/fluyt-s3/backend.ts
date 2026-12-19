@@ -1,16 +1,15 @@
 /**
- * The S3 backend: shipped inside the package, started by the runtime as its own process.
+ * The S3 backend: shipped inside the package, started by @fluyt/app-kit as its own process.
  *
- * Its existence is a convention, not a manifest field: the packing pipeline compiles
- * this file (together with the `backendStore.ts` it imports) into the `backend.js`
- * entry at the package root, and the runtime only starts a process when it sees that
- * entry in the package. All networking and file work happens here — the renderer is
+ * It needs no configuration: `fluyt build` compiles this file (together with the
+ * `backendStore.ts` it imports) into the `backend.js` entry at the package root, and
+ * @fluyt/app-kit starts a process for it. All networking and file work happens here — the renderer is
  * left with forms, lists, and progress bars: every request and every byte passes
  * through this backend, so the window neither sends requests nor touches disk.
  *
- * Wire and rules (contract: the backend section of the fluyt docs):
- *   - the **first thing** after start is `{ ready: true }`; only then does the runtime feed calls in;
- *   - the runtime sends `{ seq, method, payload }`; the answer is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ * Wire and rules (the @fluyt/app-kit backend protocol):
+ *   - the **first thing** after start is `{ ready: true }`; only then does the app shell feed calls in;
+ *   - the app shell sends `{ seq, method, payload }`; the answer is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
  *   - upload/download answer first and work later: progress and outcome are pushed actively via `{ event: true, method, payload }`.
  *
  * Its crash does not drag the window down: in-flight calls hear "the backend process
@@ -22,7 +21,7 @@ import { mkdir, open, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { handle, type BackendIo, type Sink } from './backendStore'
 
-/** The message port runtime (utilityProcess) gives us — Electron's own types are not
+/** The message port @fluyt/app-kit (utilityProcess) gives us — Electron's own types are not
  *  imported here; declare the shape we use */
 interface ParentPort {
   on(
@@ -46,7 +45,7 @@ const io: BackendIo = {
       const fh = await open(path, 'r')
       try {
         const st = await fh.stat()
-        // A directory is not a file: dropping onto a folder must read the same sentence as "could not be read" (criterion OS-045)
+        // A directory is not a file: dropping onto a folder reads the same sentence as "could not be read"
         return st.isFile() ? st.size : null
       } finally {
         await fh.close()

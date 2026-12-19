@@ -2,19 +2,19 @@ import { execFile } from 'node:child_process'
 import { access, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
-  MANIFEST_NAME,
+  FLUYT_CONFIG_NAME,
   TAP_APPS_FILE,
   TAP_RUNTIME_FILE,
-  manifestProblems,
+  appProblems,
   tapAppsProblems,
   tapRuntimeProblems,
-  type PackageManifest,
+  type AppInfo,
   type TapAppEntry,
   type TapRuntimeEntry
 } from '@fluyt/contract'
 
 /**
- * Shop tap + inventory reads: pull the tap (a git repo) into a local clone, read
+ * Store tap + inventory reads: pull the tap (a git repo) into a local clone, read
  * `apps.json` / `runtime.json` / `icons/`, and scan the installed tree + runtime marker.
  */
 
@@ -50,6 +50,29 @@ async function exists(path: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/** Read + validate an installed app directory; null when it is not a runnable fluyt app */
+export async function readInstalledApp(appDir: string): Promise<AppInfo | null> {
+  let packageJson: unknown
+  try {
+    packageJson = JSON.parse(await readFile(join(appDir, 'package.json'), 'utf8'))
+  } catch {
+    return null
+  }
+  let fluytJson: unknown
+  const configPath = join(appDir, FLUYT_CONFIG_NAME)
+  if (await exists(configPath)) {
+    try {
+      fluytJson = JSON.parse(await readFile(configPath, 'utf8'))
+    } catch {
+      return null
+    }
+  }
+  const check = appProblems({ packageJson, fluytJson })
+  if (check.app === null || check.problems.length > 0 || check.main === null) return null
+  if (!(await exists(join(appDir, ...check.main.split('/'))))) return null
+  return check.app
 }
 
 const MAX_ICON_BYTES = 1024 * 1024
@@ -184,16 +207,9 @@ export async function listInstalled(env: BackendEnv): Promise<Inventory> {
   }
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
-    let manifest: unknown
-    try {
-      manifest = JSON.parse(await readFile(join(appsDir, entry.name, MANIFEST_NAME), 'utf8'))
-    } catch {
-      continue
-    }
-    if (manifestProblems(manifest).length > 0) continue
-    const m = manifest as PackageManifest
-    if (m.id !== entry.name) continue
-    apps.push({ id: m.id, name: m.name, version: m.version })
+    const info = await readInstalledApp(join(appsDir, entry.name))
+    if (info === null || info.id !== entry.name) continue
+    apps.push({ id: info.id, name: info.name, version: info.version })
   }
   apps.sort((a, b) => a.name.localeCompare(b.name))
   return { apps, runtimeVersion: await readInstalledRuntimeVersion(env) }

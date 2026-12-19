@@ -1,11 +1,11 @@
-import { installApp, launchApp, uninstallApp, upgradeRuntime } from './storeOps'
+import { createShortcut, installApp, installAppFromFile, launchApp, uninstallApp, upgradeRuntime } from './storeOps'
 import { listInstalled, loadTap, type BackendEnv } from './tapOps'
 
 export type { BackendEnv, InstalledApp, Inventory, TapData } from './tapOps'
 export type { InstallResult } from './storeOps'
 
 export async function handle(method: string, payload: unknown, env: BackendEnv): Promise<unknown> {
-  const args = (payload ?? {}) as { source?: unknown; id?: unknown }
+  const args = (payload ?? {}) as { source?: unknown; id?: unknown; path?: unknown }
   switch (method) {
     case 'tap:load':
       return loadTap(args.source, env)
@@ -13,6 +13,10 @@ export async function handle(method: string, payload: unknown, env: BackendEnv):
       return listInstalled(env)
     case 'app:install':
       return installApp(args.source, args.id, env)
+    case 'app:installFile':
+      return installAppFromFile(args.path, env)
+    case 'app:createShortcut':
+      return createShortcut(args.id, env)
     case 'app:uninstall':
       return uninstallApp(args.id, env)
     case 'app:launch':

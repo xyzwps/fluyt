@@ -2,7 +2,7 @@ import { t, type Dict, type Lang } from '@fluyt/app-kit'
 
 /**
  * Reader's own words: en is the wording pinned verbatim by the BK book and the cases,
- * zh is its counterpart. The machinery (detection, switcher, persistence) is the SDK's;
+ * zh is its counterpart. The machinery (detection, switcher, persistence) is @fluyt/app-kit's;
  * this file only holds sentences. Book titles, author names and the EPUB / MOBI format
  * names are data, not wording — they never enter the dictionary.
  */

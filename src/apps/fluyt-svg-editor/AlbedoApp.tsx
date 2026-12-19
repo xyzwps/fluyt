@@ -13,7 +13,7 @@ import './fluyt-svg-editor.css'
  * The shell is fixed to dark — dark grey metal is what this tool looks like; the theme lands on dark
  * (the canvas paper colour is unaffected).
  *
- * Three deliberate differences from the original web build (each nailed down in the spec booklet):
+ * Three deliberate differences from the original web build:
  *   1. the whole font modal family is deleted: "choose font" on a text layer opens the system file
  *      dialog for a .ttf/.otf/.ttc;
  *   2. the hidden <input type=file> became a system dialog; drop-to-import is unaffected;

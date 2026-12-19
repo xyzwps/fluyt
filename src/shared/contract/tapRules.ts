@@ -1,13 +1,13 @@
 /**
- * Shape rules for the fluyt tap (0.5 model).
+ * Shape rules for the fluyt tap.
  *
  * The tap is a git repository holding `apps.json` (an array of app entries),
  * `runtime.json` (the runtime release entry) and `icons/<id>.ico` files.
- * The publisher (release tooling) and the consumer (the shop app) call the same
+ * The publisher (release tooling) and the consumer (Fluyt Store) call the same
  * functions here — one implementation of "what a tap entry looks like".
  */
 
-import { APP_ID_PATTERN, PLATFORM_IDS, badAppId, isInsideAppPath, type PackageManifest, type PlatformId } from './packageRules.ts'
+import { APP_ID_PATTERN, PLATFORM_IDS, badAppId, isInsideAppPath, type AppInfo, type PlatformId } from './packageRules.ts'
 
 /** Tap-repo root files (paths relative to the tap repository root) */
 export const TAP_APPS_FILE = 'apps.json'
@@ -177,21 +177,19 @@ export function runtimeAssetFor(entry: TapRuntimeEntry, platform: PlatformId): T
   return entry.assets?.[platform] ?? null
 }
 
-/** The downloaded app directory vs its tap entry: id, version and platforms must agree */
-export function tapEntryMatchProblems(manifest: PackageManifest, entry: TapAppEntry): string[] {
+/** The package's app info vs its tap entry: id, version and platforms must agree */
+export function tapEntryMatchProblems(app: AppInfo, entry: TapAppEntry): string[] {
   const out: string[] = []
-  if (manifest.id !== entry.id) {
-    out.push(`downloaded app id is "${manifest.id}", but the tap entry says "${entry.id}"`)
+  if (app.id !== entry.id) {
+    out.push(`downloaded app id is "${app.id}", but the tap entry says "${entry.id}"`)
   }
-  if (manifest.version !== entry.version) {
-    out.push(`downloaded app version is "${manifest.version}", but the tap entry says "${entry.version}"`)
+  if (app.version !== entry.version) {
+    out.push(`downloaded app version is "${app.version}", but the tap entry says "${entry.version}"`)
   }
-  const a = [...(manifest.platforms ?? [])].sort().join(',')
+  const a = [...(app.platforms ?? [])].sort().join(',')
   const b = [...(entry.platforms ?? [])].sort().join(',')
   if (a !== b) {
-    out.push(
-      `downloaded app platforms are [${a}], but the tap entry says [${b}]`
-    )
+    out.push(`downloaded app platforms are [${a}], but the tap entry says [${b}]`)
   }
   return out
 }

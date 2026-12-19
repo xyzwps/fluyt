@@ -1,13 +1,10 @@
 /**
- * Stage a runnable Electron app directory into an fluyt-installable directory:
- * validate it with the contract, copy it to `<outRoot>/<id>/` (atomically, staging
- * then rename) and write the projected manifest `fluyt.json` at its root.
- *
- * There is no archive layer: the installed app directory is the build output itself.
+ * Package a runnable Electron app directory into a `.fluyt` file (a zip with one root
+ * folder named after the app id, so unzipping into ~/.fluyt/apps installs it directly):
+ * validate it with the contract and write `<outRoot>/<id>-<version>.fluyt` atomically.
  */
 
 import {
-  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -18,7 +15,8 @@ import {
   writeFileSync
 } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
-import { MANIFEST_NAME, sourceAppProblems } from '@fluyt/contract'
+import { zipSync } from 'fflate'
+import { FLUYT_CONFIG_NAME, appProblems } from '@fluyt/contract'
 
 /** Rename with retries: on Windows a file just written is briefly held by Defender or the indexer */
 export function renameWithRetry(from, to, attempts = 3) {
@@ -45,7 +43,7 @@ function readJsonFile(file, label) {
   }
 }
 
-function shouldSkip(source, absPath, skip) {
+function shouldSkip(absPath, skip) {
   for (const s of skip) {
     const r = relative(s, absPath)
     if (r === '' || (!r.startsWith('..') && !r.startsWith(sep))) return true
@@ -53,43 +51,34 @@ function shouldSkip(source, absPath, skip) {
   return false
 }
 
-/** File entries relative to source with forward slashes, honoring the skip set */
-export function collectEntries(source, skip = []) {
+function collectFiles(source, skip) {
   const out = []
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
       const p = join(dir, name)
-      if (shouldSkip(source, p, skip)) continue
+      if (shouldSkip(p, skip)) continue
       if (statSync(p).isDirectory()) {
         walk(p)
         continue
       }
-      out.push(relative(source, p).split(sep).join('/'))
+      out.push({ rel: relative(source, p).split(sep).join('/'), abs: p })
     }
   }
   walk(source)
   return out
 }
 
-function copyTree(source, dest, skip) {
-  mkdirSync(dest, { recursive: true })
-  for (const name of readdirSync(source)) {
-    const p = join(source, name)
-    if (shouldSkip(source, p, skip)) continue
-    if (statSync(p).isDirectory()) {
-      copyTree(p, join(dest, name), skip)
-      continue
-    }
-    copyFileSync(p, join(dest, name))
-  }
+/** File entries relative to source with forward slashes, honoring the skip set */
+export function collectEntries(source, skip = []) {
+  return collectFiles(resolve(source), skip.map((s) => resolve(source, s))).map((f) => f.rel)
 }
 
 /**
- * Stage one built app directory into `<outRoot>/<id>/`.
+ * Package one built app directory into `<outRoot>/<id>-<version>.fluyt`.
  * `skipNames` are top-level entries of `builtDir` that belong to the project but not to
  * the installed app (e.g. node_modules when the app has no runtime dependencies).
  */
-export function stageApp({ builtDir = '.', outRoot = 'dist-apps', skipNames = [] } = {}) {
+export function packageApp({ builtDir = '.', outRoot = 'dist-apps', skipNames = [] } = {}) {
   const source = resolve(builtDir)
   if (!existsSync(source) || !statSync(source).isDirectory()) {
     throw new Error(`app directory does not exist: ${source}`)
@@ -97,43 +86,50 @@ export function stageApp({ builtDir = '.', outRoot = 'dist-apps', skipNames = []
   const pkgFile = join(source, 'package.json')
   if (!existsSync(pkgFile)) {
     throw new Error(
-      `no package.json in ${source}: stage a runnable Electron app directory (the one electron <dir> launches)`
+      `no package.json in ${source}: package a runnable Electron app directory (the one electron <dir> launches)`
     )
   }
   const packageJson = readJsonFile(pkgFile, 'package.json')
 
-  const fluytFile = join(source, MANIFEST_NAME)
-  const fluytJson = existsSync(fluytFile) ? readJsonFile(fluytFile, MANIFEST_NAME) : undefined
+  const fluytFile = join(source, FLUYT_CONFIG_NAME)
+  const fluytJson = existsSync(fluytFile) ? readJsonFile(fluytFile, FLUYT_CONFIG_NAME) : undefined
 
   const root = resolve(outRoot)
   const skip = [root, ...skipNames.map((n) => join(source, n))]
-  const entries = collectEntries(source, skip)
-  const check = sourceAppProblems({ packageJson, fluytJson, entries })
+  const collected = collectFiles(source, skip)
+  const entries = collected.map((f) => f.rel)
+  const check = appProblems({ packageJson, fluytJson, entries })
   if (check.problems.length > 0) {
-    throw new Error(`the app cannot be built:\n${check.problems.map((r) => '  · ' + r).join('\n')}`)
+    throw new Error(`the app cannot be packaged:\n${check.problems.map((r) => '  · ' + r).join('\n')}`)
   }
-  const manifest = check.manifest
+  const app = check.app
+
+  const files = {}
+  for (const f of collected) {
+    files[`${app.id}/${f.rel}`] = new Uint8Array(readFileSync(f.abs))
+  }
+  const bytes = zipSync(files, { level: 6 })
 
   mkdirSync(root, { recursive: true })
-  const target = join(root, manifest.id)
-  const staging = join(root, `.${manifest.id}.tmp-${process.pid}-${Date.now()}`)
-  const backup = join(root, `.${manifest.id}.old-${process.pid}-${Date.now()}`)
+  const fileName = `${app.id}-${app.version}.fluyt`
+  const target = join(root, fileName)
+  const staging = join(root, `.${fileName}.tmp-${process.pid}-${Date.now()}`)
+  const backup = join(root, `.${fileName}.old-${process.pid}-${Date.now()}`)
   let movedOld = false
   try {
-    rmSync(staging, { recursive: true, force: true })
-    copyTree(source, staging, skip)
-    writeFileSync(join(staging, MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+    rmSync(staging, { force: true })
+    writeFileSync(staging, bytes)
     if (existsSync(target)) {
-      rmSync(backup, { recursive: true, force: true })
+      rmSync(backup, { force: true })
       renameWithRetry(target, backup)
       movedOld = true
     }
     renameWithRetry(staging, target)
-    if (movedOld) rmSync(backup, { recursive: true, force: true })
+    if (movedOld) rmSync(backup, { force: true })
   } catch (e) {
-    rmSync(staging, { recursive: true, force: true })
+    rmSync(staging, { force: true })
     if (movedOld && !existsSync(target) && existsSync(backup)) renameWithRetry(backup, target)
     throw e
   }
-  return { dir: target, manifest }
+  return { file: target, app }
 }

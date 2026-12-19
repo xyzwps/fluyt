@@ -67,7 +67,7 @@ import './fluyt-ffmpeg.css'
  *   - File browsing swapped the self-drawn directory tree for system dialogs; reads and writes off the path go through the bundled backend.
  *     That removes a whole tree's worth of code; the price is no in-UI directory browsing — a regression, accepted.
  *
- * UI wording goes through lang.ts and the SDK's language machinery, so switching the language re-paints
+ * UI wording goes through lang.ts and @fluyt/app-kit's language machinery, so switching the language re-paints
  * every sentence on screen: labels are dictionary keys; finished sentences composed by the pure modules
  * (command.ts checks, jobs.ts statuses and notes, state.ts subTitle) are stored and shown verbatim, then
  * translated at display time with speak()/speakJoin() — the ffmpeg command line itself is never touched.
@@ -974,7 +974,7 @@ function OutputPanel({ s, mut, api }: PanelProps & { api: AppApi }): JSX.Element
 
 /**
  * The chain-row switch (Scale / Pad / FPS / Trim / EQ / Volume / Loudness / Subtitle track):
- * the library Switch, greyed out with the reason spelled out as its accessible name (VC-084).
+ * the library Switch, greyed out with the reason spelled out as its accessible name.
  */
 function RowSwitch({
   testId,

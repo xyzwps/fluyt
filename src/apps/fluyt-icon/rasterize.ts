@@ -6,7 +6,7 @@
  * retired on 2026-11-26 together with the icon-conversion scripts (AGENTS.md machine facts: no
  * conversion step anywhere in the repo, rendering lives in external tooling — this app IS that tool).
  *
- * jsdom has no 2D canvas, so this layer stays out of the test cases: the criteria sit on the pure
+ * jsdom has no 2D canvas, so this layer stays out of the unit tests: the logic sits on the pure
  * functions in `ico.ts` / `svgFit.ts`, and "actually painted" belongs to the screenshot walkthrough.
  */
 import { ICON_FRAME_SIZES, type IcoFrame } from './ico.ts'

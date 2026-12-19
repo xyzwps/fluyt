@@ -17,7 +17,7 @@ import './fluyt-wsld.css'
  * Both Containers and Images depend entirely on `wslc.exe`, located by the backend that ships with
  * the app: no hit and the UI says "wslc is not available on this machine"; the wslc run page works
  * regardless of the lookup result, and only the "Run here" button ever speaks that missing-wslc
- * sentence (RB-039). Settings opens as a modal over the pages from the shared title bar; pages stay
+ * sentence. Settings opens as a modal over the pages from the shared title bar; pages stay
  * mounted behind it.
  */
 

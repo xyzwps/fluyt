@@ -2,7 +2,7 @@
  * Icon Helper's backend business: write the renderer-computed bytes to the user-picked target, and
  * read the picked SVG back.
  *
- * `backend.ts` feeds this handle node:fs; the cases wire the same `handle` onto TestFluyt's memory
+ * `backend.ts` feeds this handle node:fs; the tests wire the same `handle` onto an in-memory
  * volume. The icons themselves (rasterize / buildIco) are still computed renderer-side — that's
  * canvas-and-bytes work, no disk involved.
  *

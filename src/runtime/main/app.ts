@@ -1,44 +1,56 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
+  FLUYT_CONFIG_NAME,
   LINUX_ICON_NAME,
-  MANIFEST_NAME,
   WINDOWS_ICON_NAME,
+  appProblems,
+  appRejected,
   isInsideAppPath,
-  manifestProblems,
-  manifestRejected,
-  type PackageManifest
+  type AppInfo
 } from '@fluyt/contract'
 import { linuxIconFile, taskbarIconFile } from './paths'
 
 export interface LoadedApp {
-  manifest: PackageManifest
+  app: AppInfo
+  /** The app's parsed package.json (identity + main entry source) */
+  packageJson: unknown
 }
 
-/** Read + validate the app-directory-root `fluyt.json` */
-export function readAppManifest(appDir: string): LoadedApp {
+/** Read + validate the app directory: package.json identity plus optional fluyt.json platforms */
+export function readAppInfo(appDir: string): LoadedApp {
   if (!existsSync(appDir) || !statSync(appDir).isDirectory()) {
     throw new Error(`app directory not found: ${appDir}`)
   }
-  const manifestPath = join(appDir, MANIFEST_NAME)
-  if (!existsSync(manifestPath)) {
-    throw new Error(`no ${MANIFEST_NAME} at the app root: ${appDir} — rebuild the app with fluyt build`)
+  const pkgPath = join(appDir, 'package.json')
+  if (!existsSync(pkgPath)) {
+    throw new Error(`no package.json at the app root: ${appDir} — it is not a runnable Electron app`)
   }
-  let manifest: unknown
+  let packageJson: unknown
   try {
-    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    packageJson = JSON.parse(readFileSync(pkgPath, 'utf8'))
   } catch (e) {
-    throw new Error(`${MANIFEST_NAME} failed to parse: ${e instanceof Error ? e.message : String(e)}`)
+    throw new Error(`the app's package.json failed to parse: ${e instanceof Error ? e.message : String(e)}`)
   }
-  const problems = manifestProblems(manifest)
-  if (problems.length > 0) {
-    const label =
-      typeof manifest === 'object' && manifest !== null && typeof (manifest as { id?: unknown }).id === 'string'
-        ? (manifest as { id: string }).id
-        : appDir
-    throw new Error(manifestRejected(label, problems))
+  const configPath = join(appDir, FLUYT_CONFIG_NAME)
+  let fluytJson: unknown
+  if (existsSync(configPath)) {
+    try {
+      fluytJson = JSON.parse(readFileSync(configPath, 'utf8'))
+    } catch (e) {
+      throw new Error(`${FLUYT_CONFIG_NAME} failed to parse: ${e instanceof Error ? e.message : String(e)}`)
+    }
   }
-  return { manifest: manifest as PackageManifest }
+  const check = appProblems({ packageJson, fluytJson })
+  if (check.problems.length > 0 || check.app === null) {
+    const rawName =
+      typeof packageJson === 'object' && packageJson !== null && !Array.isArray(packageJson)
+        ? (packageJson as { name?: unknown }).name
+        : undefined
+    const label = typeof rawName === 'string' && rawName !== '' ? rawName : appDir
+    throw new Error(appRejected(label, check.problems))
+  }
+  return { app: check.app, packageJson }
 }
 
 function syncIcon(source: string, file: string): string | null {
@@ -55,13 +67,13 @@ function syncIcon(source: string, file: string): string | null {
 }
 
 /** Flatten the app-root `icon.ico` to `icons/<id>.ico` when its bytes changed; null when the app has none */
-export function syncTaskbarIcon(appDir: string, manifest: PackageManifest): string | null {
-  return syncIcon(join(appDir, WINDOWS_ICON_NAME), taskbarIconFile(manifest.id))
+export function syncTaskbarIcon(appDir: string, app: AppInfo): string | null {
+  return syncIcon(join(appDir, WINDOWS_ICON_NAME), taskbarIconFile(app.id))
 }
 
 /** Flatten the app-root `icon.png` to `icons/<id>.png` when its bytes changed; null when the app has none */
-export function syncLinuxIcon(appDir: string, manifest: PackageManifest): string | null {
-  return syncIcon(join(appDir, LINUX_ICON_NAME), linuxIconFile(manifest.id))
+export function syncLinuxIcon(appDir: string, app: AppInfo): string | null {
+  return syncIcon(join(appDir, LINUX_ICON_NAME), linuxIconFile(app.id))
 }
 
 /** Resolve the app's `package.json` main entry; refuses escapes and missing files loudly */

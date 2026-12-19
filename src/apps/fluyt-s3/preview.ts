@@ -3,7 +3,7 @@ import { decodeText } from '@fluyt/textdecode'
 /**
  * What the preview pane can show.
  *
- * Only two criteria: **the type is recognized** and **it is not too big**. Anything
+ * Only two rules: **the type is recognized** and **it is not too big**. Anything
  * unrecognized gets no preview — a desktop client shoving unknown bytes into an
  * `<img>` or `<pre>` misleads people more than drawing nothing at all.
  *

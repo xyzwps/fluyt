@@ -1,10 +1,10 @@
 /**
- * The build command of `@fluyt/cli`: build an fluyt React app source directory
+ * The build command of `@fluyt/cli`: build a fluyt React app source directory
  * (main.tsx + main.ts + optional backend.ts, using `@fluyt/app-kit`) into a runnable
- * Electron app directory at `<app-dir>/dist`, then stage it into `<out>/<id>/`.
+ * Electron app directory at `<app-dir>/dist`, then package it as `<out>/<id>-<version>.fluyt`.
  *
  * A plain Electron app directory (no main.tsx, e.g. fluyt-hello) is validated and
- * staged directly — no framework build, no archive.
+ * packaged directly — no framework build.
  */
 
 import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path'
 import { build as viteBuild } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { stageApp } from './stage.mjs'
+import { packageApp } from './package.mjs'
 import { bundleNodeEntries, cspPlugin, nodeEntryPoints, readJson, writeDistApp } from './app-project.mjs'
 
 export async function buildApp({ appDir = '.', outRoot = 'dist-apps' } = {}) {
@@ -26,9 +26,9 @@ export async function buildApp({ appDir = '.', outRoot = 'dist-apps' } = {}) {
 
   if (!existsSync(join(source, 'main.tsx'))) {
     const runtimeDeps = { ...srcPkg.dependencies, ...srcPkg.optionalDependencies }
-    const skipNames = Object.keys(runtimeDeps).length === 0 ? ['node_modules', 'dist', '.git'] : ['.git']
-    const staged = stageApp({ builtDir: source, outRoot, skipNames })
-    return { ...staged, builtDir: source }
+    const skipNames = ['.git', ...(Object.keys(runtimeDeps).length === 0 ? ['node_modules'] : [])]
+    const packaged = packageApp({ builtDir: source, outRoot, skipNames })
+    return { ...packaged, builtDir: source }
   }
 
   const built = join(source, 'dist')
@@ -53,6 +53,6 @@ export async function buildApp({ appDir = '.', outRoot = 'dist-apps' } = {}) {
   await bundleNodeEntries(nodeEntryPoints(source), built)
   writeDistApp(source, srcPkg, built)
 
-  const staged = stageApp({ builtDir: built, outRoot })
-  return { ...staged, builtDir: built }
+  const packaged = packageApp({ builtDir: built, outRoot })
+  return { ...packaged, builtDir: built }
 }

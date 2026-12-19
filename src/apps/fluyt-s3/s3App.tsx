@@ -37,7 +37,7 @@ import './fluyt-s3.css'
  * Three columns: buckets on the left, the objects of the current level in the middle,
  * details and preview of the selected object on the right. A top bar across the window:
  * which source is current, connection settings, refresh, upload, new bucket, and the
- * 「Settings」 entry (language / theme / version, OS-070~072).
+ * 「Settings」 entry (language / theme / version).
  *
  * Neither network nor disk lives in this window: every endpoint exchange is one
  * `backend.invoke` handed to the backend process that ships with the package (the five
@@ -47,7 +47,7 @@ import './fluyt-s3.css'
  * merged into one there: both become a local path.
  *
  * Drag-and-release and the 「Upload」 button take the same road: the landing spot is the
- * current level (criteria OS-041~045 in `specs/fluyt-s3.md`). The drop listeners hang on
+ * current level. The drop listeners hang on
  * the window rather than one column, because if the drop is not caught, Electron navigates
  * to the file itself — and the whole UI disappears. The File object is only used to obtain
  * a local path (`api.files.pathFor`, never the bridge); the backend reads the bytes itself
@@ -58,19 +58,19 @@ import './fluyt-s3.css'
  * and filling in a connection is a "change settings" kind of action that should be kept
  * apart from the object table in front of you. Renaming used to be an inline bar under the
  * top bar — too far from the row you clicked — replaced on 2026-11-20, per field
- * observation, by a modal of the same shape (OS-046~051).
+ * observation, by a modal of the same shape.
  *
  * One machine can hold several sources (a self-hosted RustFS, a cloud OSS, ...): the
  * sources line up in the top bar — sources first, 「Add source」 last; a click switches
  * endpoints. 「Connection settings」 edits and deletes exactly the current one.
  *
- * The wording is part of the contract (see `specs/fluyt-s3.md`): which sentence belongs
+ * The wording is part of the app's behavior: which sentence belongs
  * to which state is hard-coded here, and the tests compare sentence by sentence — changing
- * a sentence equals changing the contract. The `error` thrown back by the backend is
+ * a sentence changes what users see. The `error` thrown back by the backend is
  * already the plain human sentence to read; it goes straight to the screen with no second
  * pass of translation.
  *
- * UI wording goes through `lang.ts` and the SDK's language machinery, so switching the
+ * UI wording goes through `lang.ts` and @fluyt/app-kit's language machinery, so switching the
  * language re-paints every sentence on screen — including messages held in state: those are
  * stored as {key, vars} (dictionary) or {raw} (a backend or local-validator sentence,
  * shown verbatim), never as finished text.
@@ -97,7 +97,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   const [editTarget, setEditTarget] = useState<Source | null>(null)
   /** The panel of the source button in the top bar */
   const [menu, setMenu] = useState(false)
-  /** The in-app settings view: language, theme, version (OS-070~072) */
+  /** The in-app settings view: language, theme, version */
   const [settingsOpen, setSettingsOpen] = useState(false)
   /** The inline bar under the top bar: whether it is open, and whether it creates a bucket or a directory */
   const [creating, setCreating] = useState(false)
@@ -203,7 +203,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
   const [listing, setListing] = useState(false)
   const showLoading = useDelayedActive(listing, 200)
 
-  /** Open batch `index` of one level: draw exactly the rows the endpoint returns, no stitching (criteria OS-059~061).
+  /** Open batch `index` of one level: draw exactly the rows the endpoint returns, no stitching.
    * The endpoint's token only pages forward; every NextContinuationToken along the way is kept in `tokens`,
    * and "previous page" simply replays the one stored. Switching level or reopening starts at batch 0, and `tokens` is cleared with it.
    * Returns the batch, because the autotest credentials and the delete-directory path need it */
@@ -272,7 +272,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
    * Why the whole thing must be caught: for an uncaught file drop, Electron's default
    * action is "navigate this window to that file", and the entire UI turns into a document.
    * So even unrecognized cases still swallow the event and do nothing (that is the state
-   * while the connection card is open — OS-044).
+   * while the connection card is open).
    *
    * The listeners mount once, so the closure is frozen at the first frame — no source and
    * no bucket yet at that moment, hence the landing spot always reads the live values out of `live`.
@@ -428,8 +428,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
    *
    * What 「Upload」 picked and what was dropped both take this road: convert to local paths
    * first, then hand the backend one file at a time. The landing spot is the level on screen
-   * at the moment of the press, and the receipt says the same thing (book OS-012 and OS-042
-   * compare the same sentence).
+   * at the moment of the press, and the receipt says the same thing.
    */
   async function putAll(
     target: { conn: Source; bucket: string; at: string },
@@ -475,10 +474,10 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
    *
    * Without a bucket selected, name the missing step; while the connection card or the rename
    * modal is open, do nothing at all — the user is waiting to fill something in front of them,
-   * and dropping behind it would be invisible (book OS-043 and OS-044). Items whose local
+   * and dropping behind it would be invisible. Items whose local
    * path cannot be resolved (the folder kind) are still handed over: the backend cannot read
    * them on its disk, and the receipt is that "could not be read; nothing was uploaded"
-   * sentence (criterion OS-045).
+   * sentence.
    */
   async function putDropped(files: File[]): Promise<void> {
     const now = live.current
@@ -540,8 +539,8 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
    * pre-filled with the current name.
    *
    * It used to be the inline bar under the top bar — too far from the clicked row — replaced
-   * on 2026-11-20, per field observation, by a modal (OS-046~051). Objects over the limit are
-   * refused before the modal even opens (criterion OS-049): that job would take the whole
+   * on 2026-11-20, per field observation, by a modal. Objects over the limit are
+   * refused before the modal even opens: that job would take the whole
    * multipart-copy machinery, which this app does not take — and making someone type a name
    * only to be refused afterwards is worse.
    */
@@ -562,12 +561,12 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
 
   /**
    * Rename = server-side copy to the new key, then delete the old one — S3 has no rename
-   * operation, and this is the only combination with an API (OS-046).
+   * operation, and this is the only combination with an API.
    *
    * Directories and buckets are not offered it: there is no whole-directory rename API for a
    * non-empty directory, and moving only the zero-byte marker would leave the objects under
    * the old prefix — more deceptive than doing nothing; buckets have no "rename" operation at
-   * all (OS-050). Duplicates and malformed shapes are judged locally first — CopyObject does
+   * all. Duplicates and malformed shapes are judged locally first — CopyObject does
    * not refuse an existing target, it simply overwrites.
    */
   async function submitRename(): Promise<void> {
@@ -787,7 +786,7 @@ export default function S3App({ api }: { api: AppApi }): JSX.Element {
       ) : null}
 
       {renaming !== null ? (
-        /* Folded the same way as the connection card: Esc or a click on the layer outside the panel closes it, and this round of editing changes nothing (OS-051) */
+        /* Folded the same way as the connection card: Esc or a click on the layer outside the panel closes it, and this round of editing changes nothing */
         <Dialog open onOpenChange={(next) => !next && closeRename()}>
           <DialogContent className="s3__modal-panel p-0" overlayTestId="rename-backdrop" aria-label={t('row.rename')}>
             <div className="s3__card">

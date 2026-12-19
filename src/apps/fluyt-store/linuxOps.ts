@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 /**
- * Linux desktop integration for shop-managed installs: freedesktop `.desktop` launchers in
+ * Linux desktop integration for Store-managed installs: freedesktop `.desktop` launchers in
  * `~/.local/share/applications` and the user's desktop directory, plus detached bash helpers
  * for self-update and system runtime (.deb) upgrades. Launchers target the system runtime
  * at `/usr/bin/fluyt-runtime` (override with `FLUYT_RUNTIME` for isolated tests).

@@ -1,9 +1,9 @@
 {
-  "name": "fluyt-shop",
-  "productName": "Fluyt Shop",
+  "name": "fluyt-store",
+  "productName": "Fluyt Store",
   "version": "0.1.0",
   "private": true,
-  "description": "Shop: browse, install and manage Fluyt apps from the tap",
+  "description": "Store: install and manage Fluyt apps from the tap or from .fluyt files",
   "main": "dist/main.js",
   "scripts": {
     "dev": "fluyt dev",

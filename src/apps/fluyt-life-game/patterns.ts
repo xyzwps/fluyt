@@ -10,9 +10,8 @@ import { centeredAt, type Shape } from './fluyt-life-game'
  *      / every relative placement of two blocks inside 4×4. A shape without a source doesn't enter
  *      the library — drawing a "gun" from memory easily produces something else entirely.
  *   2. **Every number in a note was measured**: period, drift per period, extinction generation,
- *      live-count trajectory — all produced on this machine by `measure()` / `liveCounts()`, and
- *      cases LF-011 through LF-014 check them one by one. Get a number wrong and the test goes red;
- *      it never waits for a user to notice.
+ *      live-count trajectory — all produced on this machine by `measure()` / `liveCounts()`.
+ *      Get a number wrong and the test goes red; it never waits for a user to notice.
  *   3. A note describes only behavior visible on screen — no history, no names of people.
  */
 
@@ -28,7 +27,7 @@ export const GROUPS: { id: PatternGroup; name: string }[] = [
 ]
 
 export interface Pattern extends Shape {
-  /** Stable id, written into cases and the booklet */
+  /** Stable id for the pattern */
   id: string
   /** Display name */
   name: string
@@ -192,7 +191,7 @@ export function patternsOf(group: PatternGroup): Pattern[] {
  * Bounding box centered by default; the `anchor: 'top-left'` ones (guns) hug the top-left corner,
  * because the gliders they fire travel down-right for a long haul — centering means crashing into
  * the wall right out of the gate, and the learner should see "the gun firing", not "a wall".
- * This lives in the data layer so the UI and the cases read the same drop point (LF-019).
+ * This lives in the data layer so the UI and drop placement share one drop point.
  */
 export function patternPlacement(pattern: Pattern, n: number): { x: number; y: number } {
   return pattern.anchor === 'top-left' ? { x: 1, y: 1 } : centeredAt(n, pattern)

@@ -8,7 +8,7 @@ import { URL } from 'node:url'
 import { unzipSync } from 'fflate'
 
 /**
- * Asset download with SHA-256 verification, and safe zip extraction for app packages.
+ * Asset download with SHA-256 verification, and safe zip extraction for .fluyt packages.
  */
 
 const MAX_REDIRECTS = 5
@@ -30,7 +30,7 @@ function downloadOnce(url: string, dest: string, redirects: number): Promise<{ s
       return
     }
     const get = parsed.protocol === 'https:' ? httpsGet : httpGet
-    const req = get(parsed, { headers: { 'User-Agent': 'fluyt-shop' } }, (res) => {
+    const req = get(parsed, { headers: { 'User-Agent': 'fluyt-store' } }, (res) => {
       const status = res.statusCode ?? 0
       const location = res.headers.location
       if (status >= 300 && status < 400 && typeof location === 'string' && location !== '') {
@@ -104,18 +104,18 @@ export async function downloadVerified(
   }
 }
 
-/** Extract an app zip into destDir, refusing absolute paths and any entry escaping destDir */
+/** Extract a `.fluyt` zip into destDir, refusing absolute paths and any entry escaping destDir */
 export async function extractZip(zipFile: string, destDir: string): Promise<void> {
   const bytes = await readFile(zipFile)
   let files: Record<string, Uint8Array>
   try {
     files = unzipSync(new Uint8Array(bytes))
   } catch (e) {
-    throw new Error(`the downloaded package is not a valid zip: ${e instanceof Error ? e.message : String(e)}`)
+    throw new Error(`the package is not a valid zip: ${e instanceof Error ? e.message : String(e)}`)
   }
   const entries = Object.entries(files)
-  if (entries.length === 0) throw new Error('the downloaded package is empty')
-  if (entries.length > MAX_ZIP_ENTRIES) throw new Error('the downloaded package has too many files')
+  if (entries.length === 0) throw new Error('the package is empty')
+  if (entries.length > MAX_ZIP_ENTRIES) throw new Error('the package has too many files')
 
   const root = resolve(destDir)
   await mkdir(root, { recursive: true })
@@ -131,7 +131,7 @@ export async function extractZip(zipFile: string, destDir: string): Promise<void
       throw new Error(`unsafe path in package: ${rawName}`)
     }
     total += data.byteLength
-    if (total > MAX_UNCOMPRESSED_BYTES) throw new Error('the downloaded package is too large')
+    if (total > MAX_UNCOMPRESSED_BYTES) throw new Error('the package is too large')
     const target = resolve(root, ...parts)
     if (!target.startsWith(root + sep)) {
       throw new Error(`unsafe path in package: ${rawName}`)

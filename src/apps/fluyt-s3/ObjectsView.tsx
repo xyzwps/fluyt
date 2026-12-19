@@ -17,19 +17,17 @@ import './icons.ts'
  *
  * Clicking a row = selecting it (details and preview on the right); clicking a directory
  * row enters it. A directory row carries a single delete button — directories and buckets
- * have no rename API on an endpoint, so the rename button only hangs on object rows
- * (criterion OS-050 in the book).
+ * have no rename API on an endpoint, so the rename button only hangs on object rows.
  *
- * Row numbers count per batch: each batch starts at 1, and directory rows count as rows
- * (criterion OS-057). Paging lives in the footer, pinned to the bottom of the column (only
+ * Row numbers count per batch: each batch starts at 1, and directory rows count as rows.
+ * Paging lives in the footer, pinned to the bottom of the column (only
  * the table scrolls): 「Previous page」, 「M on this page」, 「Next page」.
- * A batch draws exactly the rows the endpoint returned (take them as they come, criteria
- * OS-059~061) — `MaxKeys` counts keys, not rows, so the row count is not exact and the
+ * A batch draws exactly the rows the endpoint returned — `MaxKeys` counts keys, not rows, so the row count is not exact and the
  * footer cannot read out "page N"; it reads only how many rows this batch holds.
  * The first batch cannot press 「Previous page」; without a forward token from the endpoint,
  * 「Next page」 cannot be pressed.
  *
- * `loading` is the spinner that arrives 200ms late (looks only, not in the book): it covers
+ * `loading` is the spinner that arrives 200ms late: it covers
  * the table only while listing runs past 200ms — on a fast network the data returns early
  * and it never flickers.
  */
@@ -137,7 +135,7 @@ export function ObjectsView({
                   className={r.kind === 'object' && r.key === selectedKey ? 's3__row--on' : ''}
                   onClick={() => (r.kind === 'prefix' ? onEnterPrefix(r.key) : onSelect(r))}
                 >
-                  {/* Row numbers count per batch: each batch starts at 1 (criterion OS-057); directory rows count as a row too */}
+                  {/* Row numbers count per batch: each batch starts at 1; directory rows count as a row too */}
                   <td className="s3__idx" data-test={`idx:${r.key}`}>
                     {i + 1}
                   </td>
@@ -175,7 +173,7 @@ export function ObjectsView({
 
         {loading ? (
           <div className="s3__loading" data-test="loading">
-            {/* The accessible name arrives from the app's own words (the library owns none, CM-009): this overlay rides a listing run */}
+            {/* The accessible name arrives from the app's own words: this overlay rides a listing run */}
             <Spinner label={t('busy.listingObjects')} className="s3__spinner" />
           </div>
         ) : null}

@@ -22,7 +22,7 @@ const EDGE = 8
 const LEAVE_MS = 160
 
 /**
- * A question mark in a circle. The stroke style follows the SDK's IconButton glyph family (same width,
+ * A question mark in a circle. The stroke style follows the shared app-kit IconButton glyph family (same width,
  * same round caps), so it reads as kin to the circled-i "details" buttons.
  */
 function QuestionGlyph(): JSX.Element {
@@ -52,7 +52,7 @@ export interface Where {
 }
 
 /**
- * This is the whole placement arithmetic — inputs are all numbers, so it can be verified with pure numbers (VC-081).
+ * This is the whole placement arithmetic — inputs are all numbers, so it can be verified with pure numbers.
  * Vertically go below first; if the card does not fit below, flip above and the caret moves from the card's top edge to its bottom.
  * Horizontally center on the mark; when the viewport squeezes the card aside, the caret must find the mark's column again.
  */

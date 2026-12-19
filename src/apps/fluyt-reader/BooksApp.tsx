@@ -36,7 +36,7 @@ import './fluyt-reader.css'
  * On import, metadata and cover are read with foliate's makeBook (both EPUB and MOBI support
  * getCover); if that fails we degrade to "file name as title, no cover" instead of failing the import.
  *
- * UI wording goes through lang.ts and the SDK's language machinery, so switching the language
+ * UI wording goes through lang.ts and @fluyt/app-kit's language machinery, so switching the language
  * re-paints every sentence on screen — including the error strip: sentences are held in state as
  * {raw} (thrown text, ours or the backend's) and translated at display time, never as finished text.
  */
@@ -97,7 +97,7 @@ async function readMeta(api: AppApi, path: string, size: number, fallbackTitle: 
 
 /** The in-app settings view: a modal panel over the current screen (shelf or reader), so the
  * reader underneath keeps its position — `@fluyt/components` Dialog, its own close control
- * never drawn (BK-036 leaves through 「Back」 only). Language and theme live here. */
+ * never drawn (the view leaves through 「Back」 only). Language and theme live here. */
 export default function BooksApp({ api }: { api: AppApi }): JSX.Element {
   const { resolved } = useTheme()
   const { lang, t } = useDict(STR)

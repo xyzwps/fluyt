@@ -2,12 +2,12 @@ import type { Dict, Lang } from '@fluyt/app-kit'
 
 /**
  * Dago's own words: en is the wording pinned verbatim by the DG book (and by the existing cases),
- * zh is its counterpart. The machinery (detection, switcher, persistence) is the SDK's; this file
+ * zh is its counterpart. The machinery (detection, switcher, persistence) is @fluyt/app-kit's; this file
  * only holds sentences.
  *
  * The import is type-only on purpose: `time.ts` is in the backend chain (backend.ts → backendStore.ts
- * → time.ts), so this module must stay free of runtime SDK imports — the bundled backend.js would
- * otherwise drag the renderer's whole SDK along.
+ * → time.ts), so this module must stay free of runtime @fluyt/app-kit imports — the bundled backend.js
+ * would otherwise drag the renderer's whole app-kit along.
  */
 export const STR: Dict = {
   en: {
@@ -109,7 +109,7 @@ export const MONTHS: Record<Lang, string[]> = {
   zh: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
 }
 
-/** Lookup for the time formatter: same fallthrough as the SDK's t (zh -> en -> the key itself),
+/** Lookup for the time formatter: same fallthrough as app-kit's t (zh -> en -> the key itself),
  * re-implemented here only so this module keeps zero runtime imports (see the note above). */
 export function phrase(lang: Lang, key: string, vars: Record<string, unknown> = {}): string {
   const text = STR[lang][key] ?? STR.en[key] ?? key

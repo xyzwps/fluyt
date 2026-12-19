@@ -22,13 +22,13 @@ import type { Source } from './connection.ts'
  *
  * This family used to live in the renderer (`client.ts` + `transfer.ts` + that `net`
  * declaration); on 2026-11-24 it moved here wholesale: the window no longer connects
- * to external services directly, the SDK's fetch runs over the backend process's HTTPS
+ * to external services directly, the app-kit fetch runs over the backend process's HTTPS
  * module, and neither CSP nor same-origin policy needs relaxing for it — which is why
  * there is not a single `fetch` in this file.
  *
  * The business logic runs entirely over the swappable io: `backend.ts` feeds it the real
  * filesystem, while the test suite runs the same `handle` against an in-memory stand-in
- * volume (the endpoint side still speaks to a real HTTP fake — the criteria are unchanged).
+ * volume (the endpoint side still speaks to a real HTTP fake).
  *
  * Two decisions were tuned against **a real endpoint**, not read off the docs — connect
  * to a RustFS once before changing them:
@@ -74,7 +74,7 @@ export interface ObjectMeta {
   lastModified: string
 }
 
-/** How many keys to ask the endpoint per batch: fixed 500, no tiers to choose (criterion OS-059). MaxKeys counts keys, not rows */
+/** How many keys to ask the endpoint per batch: fixed 500, no tiers to choose. MaxKeys counts keys, not rows */
 export const LIST_PAGE_KEYS = 500
 
 /** Above this size, upload in parts (S3's minimum part is 5 MiB, except the last one) */
@@ -144,18 +144,18 @@ export async function listBuckets(conn: Source): Promise<BucketRow[]> {
  * List one batch of one level: the delimiter is fixed to `/`, so slashes in keys read
  * as directories in the UI.
  *
- * One call asks for 500 keys and the UI draws exactly the rows the endpoint returns
- * (take them as they come, criteria OS-059~061): `MaxKeys` counts **keys**, not **rows** —
+ * One call asks for 500 keys and the UI draws exactly the rows the endpoint returns:
+ * `MaxKeys` counts **keys**, not **rows** —
  * when a level is all directories, several keys collapse into one row, so one response
  * can carry far fewer rows than 500 (2026-11-20 RustFS field observation: the 50 tier
- * returned only 25 directory rows). This used to stitch pages until the tier was full
- * (the OS-058 family), retired 2026-11-21: stitching burns over a hundred round trips in
+ * returned only 25 directory rows). This used to stitch pages until the tier was full,
+ * retired 2026-11-21: stitching burns over a hundred round trips in
  * front of one big directory, and vendors keep different books on "how many keys a
  * directory costs" (AWS's docs count one rolled-up entry, RustFS counts the underlying
  * keys) — the app cannot out-ledger the endpoint.
  *
  * Forward paging uses the endpoint's native `NextContinuationToken` (forward only, never
- * backward — "previous page" replays the token remembered along the way, see book OS-054).
+ * backward — "previous page" replays the token remembered along the way).
  */
 export async function listObjects(conn: Source, bucket: string, prefix: string, token: string | undefined): Promise<ObjectPage> {
   const out = await clientFor(conn).send(
@@ -208,7 +208,7 @@ export async function headObject(conn: Source, bucket: string, key: string): Pro
 
 /**
  * Fetch the whole object's bytes — used only by the preview, with the ceiling judged on
- * the UI side (OS-019: past 8 MB, ask only HEAD, never pull the bytes).
+ * the UI side (past 8 MB, ask only HEAD, never pull the bytes).
  * Downloads do not come through here: that is a receive-while-writing path
  * (downloadJob) with no memory ceiling.
  */
@@ -253,7 +253,7 @@ export async function dirMarkerExists(conn: Source, bucket: string, key: string)
  * compatible endpoint implements, and AWS's own console's "rename" is exactly this. The
  * ceiling is **5 GB per server-side copy** — bigger objects would need the whole
  * multipart-copy machinery; the UI does not take that job and reads out both numbers on
- * the spot (criterion OS-049).
+ * the spot.
  */
 export async function copyObject(conn: Source, bucket: string, sourceKey: string, destKey: string): Promise<void> {
   await clientFor(conn).send(
@@ -301,7 +301,7 @@ export interface UploadPayload {
   /** The row in the UI recognizes it by this */
   name: string
   contentType: string
-  /** Came in by drag-drop: when unreadable, read the sentence specific to it (criterion OS-045) */
+  /** Came in by drag-drop: when unreadable, read the sentence specific to it */
   dropped?: boolean
   job: string
 }
@@ -375,11 +375,11 @@ async function runUpload(conn: Source, io: BackendIo, p: UploadPayload, size: nu
 /**
  * Download one object to a local path: receive while writing, no memory ceiling.
  *
- * This used to "receive the whole thing at once", which is why a 256 MB refusal line was
- * pinned (OS-015, deleted; note in the book). After the move into the backend process the
+ * This used to "receive the whole thing at once", which meant keeping a whole object in
+ * memory or refusing it outright. After the move into the backend process the
  * body is a stream, and writing to disk no longer needs the whole object in memory first.
  * A mid-flight disconnect must delete the partial file cleanly — leaving a "looks complete,
- * missing a piece" file is worse than an error (OS-063).
+ * missing a piece" file is worse than an error.
  */
 export async function startDownload(conn: Source, io: BackendIo, p: DownloadPayload, emit: Emit): Promise<true> {
   void runDownload(conn, io, p, emit)
@@ -458,7 +458,7 @@ export async function handle(method: string, payload: unknown, io: BackendIo, em
  * Errors thrown by the SDK are JS objects (`$metadata`, `Code` and friends); the UI must
  * read one sentence. "Cannot reach the endpoint" and "wrong keys" demand completely
  * different next steps, so they are spoken apart here.
- * The wording moved over unchanged in meaning — these remain the sentences the user sees (book OS-003 family).
+ * The wording moved over unchanged in meaning — these remain the sentences the user sees.
  */
 export function errorText(error: unknown): string {
   const e = error as { name?: string; message?: string; $metadata?: { httpStatusCode?: number }; Code?: string }
@@ -470,7 +470,7 @@ export function errorText(error: unknown): string {
   if (status === 403 || name === 'AccessDenied' || code === 'AccessDenied') return 'The endpoint rejected this key (403)'
   if (status === 404) return 'Not found on the endpoint (404)'
   // Wrong port, service not running, unresolvable address, cut mid-download — Node phrases these differently; they all land on "cannot reach"
-  // (`premature close` and `aborted` are Node's own words when a stream runs out mid-way — the OS-063 field check read `aborted`)
+  // (`premature close` and `aborted` are Node's own words when a stream runs out mid-way; field checks read `aborted`)
   if (/ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|socket hang up|premature close|aborted|network|ERR_/i.test(`${name} ${e?.message ?? ''}`)) {
     return `Cannot reach the endpoint (${e?.message ?? name})`
   }

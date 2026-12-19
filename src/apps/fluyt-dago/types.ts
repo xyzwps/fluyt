@@ -11,7 +11,7 @@ export type TaskFile = {
   tasks: Task[]
 }
 
-/** `app: '打勾勾'` is the mobile app's data-file literal — renaming it would break cross-import (DG-004). */
+/** `app: '打勾勾'` is the mobile app's data-file literal — renaming it would break cross-import. */
 export type ExportFile = TaskFile & {
   app: '打勾勾'
   exportedAt: string

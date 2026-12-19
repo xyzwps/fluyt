@@ -1,4 +1,4 @@
-/* Game of Life: the app manages its own layout (flush: true in the manifest); colors all come from host variables, no separate palette. */
+/* Game of Life: the app manages its own layout (flush: true in AppMeta); colors all come from shared app-kit variables, no separate palette. */
 
 .life {
   position: relative;

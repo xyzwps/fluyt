@@ -4,7 +4,7 @@ import type { AppMeta } from '@fluyt/app-kit'
 /**
  * Albedo: an SVG editing workbench.
  *
- * The manifest states only this app's own facts:
+ * AppMeta states only this app's own facts:
  *   canvas autosave, language, grid/snap and recent fonts live in this app's own namespace;
  *   importing SVG / underlay images / local fonts goes through dialogs; exporting SVG/PNG and the
  *   font copies write to disk;

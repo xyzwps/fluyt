@@ -2,13 +2,13 @@ import { t, type Dict, type Lang } from '@fluyt/app-kit'
 import { ACODECS, HELP, VCODECS, type HelpEntry, type HelpKey } from './help'
 
 /**
- * vcp's own words: en is the wording the VC book pins verbatim (and the wording the suites assert),
- * zh is its counterpart. The machinery (detection, switcher, persistence) is the SDK's; this file
+ * vcp's own words: en is the canonical wording, zh is its counterpart.
+ * The machinery (detection, switcher, persistence) is @fluyt/app-kit's; this file
  * only holds sentences and the translate-at-display table.
  *
  * Two sources of truth for en, deliberately:
- *   - the help-card copy and the codec notes are **generated from help.ts** (VC-085 pins that these
- *     wordings exist exactly once, in help.ts), so the en side can never drift from it;
+ *   - the help-card copy and the codec notes are **generated from help.ts** (exactly one
+ *     copy of these wordings), so the en side can never drift from it;
  *   - everything else is copied verbatim here.
  *
  * Pure modules (command.ts checks/levels, jobs.ts status/notes, state.ts subTitle) keep speaking the
@@ -431,7 +431,7 @@ const ACODEC_ZH: Record<string, string> = {
   eac3: '杜比加；比 ac3 更省；支持的设备更少'
 }
 
-// Generate the en side of the help cards and codec notes straight from help.ts (VC-085: exactly one copy),
+// Generate the en side of the help cards and codec notes straight from help.ts (exactly one copy),
 // and land the zh counterpart under the same keys.
 for (const [k, e] of Object.entries(HELP) as Array<[HelpKey, HelpEntry]>) {
   EN[`help.${k}.title`] = e.title

@@ -15,15 +15,15 @@ import './fluyt-icon.css'
  * Icon Helper: one SVG in, standard Electron icons out — `icon.ico` (Windows), `icon.icns`
  * (macOS) and a 512 px `icon.png` (Linux / general).
  *
- * The three constraints hold: import only sdk and contract (AP-013), touch the system only via
- * `api.`, and use the host's color variables throughout.
+ * The three constraints hold: import only @fluyt/app-kit and @fluyt/contract, touch the system
+ * only via `api.`, and use the shared app-kit color variables throughout.
  *
  * Of the three input routes, "Pick an SVG file" yields only a path — reading the bytes is the
  * bundled backend's (Node side) job; whether the dropped File object can be read directly is
  * Electron behavior on this machine, unverifiable in the cases — when it can't be read, the error
  * names the fallback route to "Pick an SVG file" instead of silently doing nothing.
  *
- * UI wording goes through lang.ts and the SDK's language machinery, so switching the language
+ * UI wording goes through lang.ts and @fluyt/app-kit's language machinery, so switching the language
  * re-paints every sentence on screen — including messages held in state: those are stored as
  * {key, vars} (dictionary) or {raw} (a pure module's thrown sentence), never as finished text.
  */

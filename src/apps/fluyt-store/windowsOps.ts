@@ -4,9 +4,9 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 /**
- * Windows shell integration for shop-managed installs: desktop + Start Menu shortcuts and
+ * Windows shell integration for Store-managed installs: desktop + Start Menu shortcuts and
  * the per-user uninstall registry entry for installed apps (the runtime installer writes
- * only Fluyt Shop's own shortcuts). All PowerShell is fed a JSON spec file (no string
+ * only Fluyt Store's own shortcuts). All PowerShell is fed a JSON spec file (no string
  * interpolation), so display names and paths survive quoting and non-ASCII text.
  */
 
@@ -115,9 +115,9 @@ function runShellScript(spec: ShellSpec, env: WindowsEnv): Promise<void> {
 
 export async function installShellIntegration(
   env: WindowsEnv,
-  app: { id: string; name: string; version: string; appDir: string }
+  app: { id: string; name: string; version: string; appDir: string },
+  runtimeExe: string
 ): Promise<void> {
-  const runtimeExe = join(env.home, 'runtime', 'Fluyt Runtime.exe')
   const icon = join(app.appDir, 'icon.ico')
   const hasIcon = existsSync(icon)
   const registry: Record<string, string> = {
@@ -204,8 +204,14 @@ try {
     if (-not $alive) { break }
     Start-Sleep -Milliseconds 300
   }
-  Write-Log ("running installer: " + $spec.installer)
-  $p = Start-Process -FilePath $spec.installer -ArgumentList '/S' -Wait -PassThru
+  Write-Log ("running installer: " + $spec.installer + " allUsers=" + $spec.allUsers)
+  $installArgs = @('/S')
+  if ($spec.allUsers) { $installArgs += '/allusers' } else { $installArgs += '/currentuser' }
+  if ($spec.allUsers) {
+    $p = Start-Process -FilePath $spec.installer -ArgumentList $installArgs -Verb RunAs -Wait -PassThru
+  } else {
+    $p = Start-Process -FilePath $spec.installer -ArgumentList $installArgs -Wait -PassThru
+  }
   Write-Log ("installer exit code: " + $p.ExitCode)
   if ($p.ExitCode -ne 0) { throw ("installer failed with exit code " + $p.ExitCode) }
   Remove-Item -LiteralPath $spec.installer -Force -ErrorAction SilentlyContinue
@@ -261,7 +267,7 @@ try {
 
 export function spawnRuntimeUpgradeHelper(
   env: HelperEnv,
-  opts: { installer: string; runtimeExe: string; restartDir: string | null }
+  opts: { installer: string; runtimeExe: string; restartDir: string | null; allUsers: boolean }
 ): Promise<void> {
   return spawnDetachedScript(
     'runtime-upgrade.ps1',
@@ -272,6 +278,7 @@ export function spawnRuntimeUpgradeHelper(
       installer: opts.installer,
       runtimeExe: opts.runtimeExe,
       restartDir: opts.restartDir ?? '',
+      allUsers: opts.allUsers,
       logFile: join(env.cacheDir, 'runtime-upgrade.log')
     },
     env

@@ -372,7 +372,7 @@
   place-items: center;
   padding: 0;
   border: 0;
-  /* The hover background is square, in line with the host's other action buttons: the round thing is the glyph, not the hit area */
+  /* The hover background is square, in line with the shared app-kit action buttons: the round thing is the glyph, not the hit area */
   border-radius: 0;
   background: transparent;
   color: var(--fg-faint);
@@ -395,7 +395,7 @@
   outline-offset: 1px;
 }
 
-/* The card eats the mouse: it and the question mark are one hit area, so moving the pointer onto it does not count as leaving (`.selectable` is the SDK's shared class — text stays selectable) */
+/* The card eats the mouse: it and the question mark are one hit area, so moving the pointer onto it does not count as leaving (`.selectable` is the shared app-kit class — text stays selectable) */
 .vcp__help-card {
   /* The panel itself scrolls; absolute positioning would have overflow clip half the card */
   position: fixed;

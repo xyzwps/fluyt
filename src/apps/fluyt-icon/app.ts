@@ -2,11 +2,10 @@ import type { AppMeta } from '@fluyt/app-kit'
 
 
 /**
- * App manifest: everything about this app's outward shape.
+ * AppMeta: this app's outward shape for the @fluyt/app-kit renderer shell.
  *
- * Only "facts about this app itself". Fields like `iconPath`, `order`, or "remember the last size"
- * were all rejected — the icon is the one file at the package root, and ordering is the runtime's
- * lexicographic business (criteria: src/apps/specs/app-model.md).
+ * Only facts about this app itself: the icon is the one file at the app root, and the
+ * app-kit shell handles window chrome and layout.
  */
 export const app: AppMeta = {
   name: 'Fluyt Icon Helper',

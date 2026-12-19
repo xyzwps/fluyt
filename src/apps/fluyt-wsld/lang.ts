@@ -4,8 +4,8 @@ import { WSLC_FAILED } from './parse'
 
 /**
  * WSLD's own words: en is the wording pinned verbatim by the five books (CL/CA/WL/IM/RB) and the
- * existing cases, zh is its counterpart. The machinery (detection, switcher, persistence) is the
- * SDK's; this file only holds sentences.
+ * existing cases, zh is its counterpart. The machinery (detection, switcher, persistence) is
+ * @fluyt/app-kit's; this file only holds sentences.
  *
  * Red lines: wslc's own output (pulled logs, command echoes, cleaned stderr) is an external
  * program's raw words and stands on screen untranslated; command lines handed to wslc never
@@ -124,7 +124,7 @@ export const STR: Dict = {
 
     /* wslc run page */
     /* A field paints its name, the control, and the option it writes on the line under the control.
-       The accessible name keeps the whole sentence the booklets quote, so it is composed here. */
+       The accessible name keeps the whole sentence, so it is composed here. */
     'ui.colon': ':',
     'aria.field': '{name} ({flag})',
     'run.copyOk': 'Command copied to the clipboard.',
@@ -468,8 +468,8 @@ export function useUi(): ReturnType<typeof useDict> & { say: (m: Msg) => string 
   return { ...dict, say }
 }
 
-/** Sentences thrown verbatim by cli.ts / parse.ts: the books pin the English, so the throwing code
- * keeps speaking it and the UI translates at display time */
+/** Sentences thrown verbatim by cli.ts / parse.ts: the throwing code keeps speaking English,
+ * and the UI translates at display time */
 const PASS_STATIC: Record<string, string> = {
   [STR.en['err.containerId']!]: 'err.containerId',
   [STR.en['err.imageRef']!]: 'err.imageRef',

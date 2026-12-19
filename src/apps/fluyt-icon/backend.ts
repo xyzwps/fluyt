@@ -1,15 +1,15 @@
 /**
- * Icon Helper's backend: shipped inside the package, spawned by the runtime as its own process.
+ * Icon Helper's backend: shipped inside the package, spawned by @fluyt/app-kit as its own process.
  *
- * Its existence rides on a convention, not the manifest: the packaging pipeline compiles this file
- * (together with the `backendStore.ts` it imports) into the `backend.js` at the package root, and
- * the runtime only spawns a process when it finds that entry. Disk work is just two things — read
+ * It needs no configuration: `fluyt build` compiles this file
+ * (together with the `backendStore.ts` it imports) into `backend.js` at the package root, and
+ * @fluyt/app-kit starts a process for it. Disk work is just two things — read
  * the picked SVG into bytes, write the computed icon to the save-dialog's target — which is why the
- * bridge no longer needs an fs surface.
+ * preload bridge needs no fs surface.
  *
- * The wire and its rules (contract: the backend section of the fluyt docs):
- *   - the FIRST thing after start is `{ ready: true }`; only then does the runtime feed calls in;
- *   - the runtime sends `{ seq, method, payload }`; the reply is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`.
+ * The wire and its rules (the @fluyt/app-kit backend protocol):
+ *   - the FIRST thing after start is `{ ready: true }`; only then does the app shell feed calls in;
+ *   - the app shell sends `{ seq, method, payload }`; the reply is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`.
  *
  * A crash never drags the window down: in-flight calls hear "backend program exited", and the next
  * call wakes a fresh process.
@@ -19,7 +19,7 @@ import { mkdir, open, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { handle, type BackendIo } from './backendStore'
 
-/** The message port the runtime (utilityProcess) hands us — Electron's typings aren't here; declare the shape we use */
+/** The message port @fluyt/app-kit (utilityProcess) hands us — Electron's typings aren't here; declare the shape we use */
 interface ParentPort {
   on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string; payload?: unknown } }) => void): void
   postMessage(message: unknown): void

@@ -1,4 +1,4 @@
-/* Icon Helper's layout. Colors all come from the host's variables (--fg / --bg-elev / --border / --danger …); nothing hardcoded here. */
+/* Icon Helper's layout. Colors all come from the shared app-kit variables (--fg / --bg-elev / --border / --danger …); nothing hardcoded here. */
 
 .fluyt-icon {
   display: flex;

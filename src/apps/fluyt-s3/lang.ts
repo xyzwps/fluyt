@@ -1,13 +1,12 @@
 import { t, type Dict, type Lang } from '@fluyt/app-kit'
 
 /**
- * S3's own words: en is the wording pinned verbatim by the OS book, zh is its counterpart.
- * The machinery (detection, switcher, persistence) is the SDK's; this file only holds sentences.
+ * S3's own words: en is the canonical wording, zh is its counterpart.
+ * The machinery (detection, switcher, persistence) is @fluyt/app-kit's; this file only holds sentences.
  *
  * Not here, deliberately: the sentences the bundled backend answers with (errorText family),
  * the endpoint's own words, and anything that is user data — bucket names, object keys,
- * preview bytes, dialog default paths. Those stay exactly as they are in either language
- * (criterion OS-016 and the new OS-066~069).
+ * preview bytes, dialog default paths. Those stay exactly as they are in either language.
  */
 export const STR: Dict = {
   en: {
@@ -168,8 +167,8 @@ export const STR: Dict = {
   }
 }
 
-/** Sentences this app throws on its own and hands back through an Error (job settlement): the OS book
- * pins the English, so the throwing code keeps speaking it and the UI translates at display time */
+/** Sentences this app throws on its own and hands back through an Error (job settlement):
+ * the throwing code keeps speaking English and the UI translates at display time */
 const PASS_THROUGH: Array<{ re: RegExp; key: string; vars?: (m: RegExpMatchArray) => Record<string, unknown> }> = [
   { re: /^The backend process exited mid-flight; transfers under way did not finish$/, key: 'err.backendExited' },
   { re: /^Transfer failed$/, key: 'err.transferFailed' },

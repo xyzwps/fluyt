@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Fluyt Shop
+Name=Fluyt Store
 Comment=Browse, install and manage Fluyt apps
-Exec=/usr/bin/fluyt-shop
+Exec=/usr/bin/fluyt-store
 Terminal=false
 Categories=Utility;
 Icon=fluyt-runtime

@@ -1,7 +1,7 @@
 /* S3 — the object-storage console's page furniture.
-   Fluent-tier dimensions: controls 30–32 tall, corner radii from the host's 5/8,
+   Fluent-tier dimensions: controls 30–32 tall, corner radii from the shared app-kit 5/8,
    spacing on 4-8-12-16, selection marked by a left accent bar rather than painting the
-   whole row. Colors all come from the variables the host provides — no palette of our
+   whole row. Colors all come from the variables @fluyt/app-kit provides — no palette of our
    own here (the three theme modes are switched by the title-bar button, remembered per
    app); buttons, inputs and icon buttons come from @fluyt/components, and this file
    only adjusts their size and color where the dense console layout asks for it. */
@@ -181,7 +181,7 @@
   padding: 16px 18px;
 }
 
-/* The card title reads 「Add source」 or 「Edit source」: new versus existing at a glance (criterion OS-062) */
+/* The card title reads 「Add source」 or 「Edit source」: new versus existing at a glance */
 .s3__card-title {
   margin: 0;
   font-size: 13.5px;
@@ -266,7 +266,7 @@
   letter-spacing: 0.06em;
 }
 
-/* Left rail: a column of buckets, on the host's navigation tier */
+/* Left rail: a column of buckets, on the shared app-kit navigation tier */
 .s3__buckets {
   width: var(--s3-rail);
   flex-shrink: 0;
@@ -515,7 +515,7 @@
   overflow-y: auto;
 }
 
-/* The late spinner (looks only, not in the book): covers only once listing runs past 200ms, so it never appears on a fast network */
+/* The late spinner: covers only once listing runs past 200ms, so it never appears on a fast network */
 .s3__loading {
   position: absolute;
   inset: 0;

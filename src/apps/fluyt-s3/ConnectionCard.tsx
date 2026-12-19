@@ -18,7 +18,7 @@ import './icons.ts'
  *
  * Add and edit share one card: with `current` it edits that source (the name may change);
  * without it, it adds. The card title says which one (「Add source」/「Edit source」,
- * criterion OS-062 in the book). Three buttons at the bottom: delete far left, cancel and
+ * so new versus existing is clear at a glance). Three buttons at the bottom: delete far left, cancel and
  * save far right (cancel before save). Duplicate names are judged by the app layer (only
  * it knows who is already in the list); the card only minds these five fields.
  */

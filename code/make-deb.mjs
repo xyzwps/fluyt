@@ -1,22 +1,22 @@
 #!/usr/bin/env node
 /**
  * Assemble the Linux runtime .deb from electron-builder's unpacked runtime and the
- * built Fluyt Shop payload:
+ * built Fluyt Store payload:
  *
- *   node code/make-deb.mjs [--unpacked <dir>] [--shop <dir>] [--icon <png>]
+ *   node code/make-deb.mjs [--unpacked <dir>] [--store <dir>] [--icon <png>]
  *                          [--out <dir>] [--version <semver>]
  *
  * Layout:
  *   /opt/fluyt/                         Electron runtime (resources/app.asar only)
  *   /usr/bin/fluyt-runtime -> /opt/fluyt/fluyt-runtime
- *   /usr/bin/fluyt-shop                 per-user bootstrap wrapper for Fluyt Shop
- *   /usr/share/fluyt/fluyt-shop/        first-launch Shop seed
- *   /usr/share/applications/fluyt-fluyt-shop.desktop
+ *   /usr/bin/fluyt-store                per-user bootstrap wrapper for Fluyt Store
+ *   /usr/share/fluyt/fluyt-store/       first-launch Store seed
+ *   /usr/share/applications/fluyt-fluyt-store.desktop
  *   /usr/share/icons/hicolor/256x256/apps/fluyt-runtime.png
  *
  * The package is built with dpkg-deb directly so the install paths are exact and no fpm
  * download is needed. First-launch seeding happens in the wrapper (system packages cannot
- * write into each user's home); an existing ~/.fluyt/apps/fluyt-shop is always kept.
+ * write into each user's home); an existing ~/.fluyt/apps/fluyt-store is always kept.
  */
 
 import { spawnSync } from 'node:child_process'
@@ -75,7 +75,7 @@ const flags = parseArgs(process.argv.slice(2))
 const runtimePkg = JSON.parse(readFileSync(join(repo, 'src', 'runtime', 'package.json'), 'utf8'))
 const version = flags.version ?? runtimePkg.version
 const unpacked = resolve(flags.unpacked ?? join(repo, 'release', 'linux-unpacked'))
-const shopDir = resolve(flags.shop ?? join(repo, 'dist-apps', 'fluyt-shop'))
+const storeDir = resolve(flags.store ?? join(repo, 'src', 'apps', 'fluyt-store', 'dist'))
 const iconFile = resolve(flags.icon ?? join(repo, 'src', 'runtime', 'assets', 'icon.png'))
 const outDir = resolve(flags.out ?? join(repo, 'release'))
 
@@ -87,15 +87,23 @@ const extraResources = existsSync(resourcesDir)
   ? readdirSync(resourcesDir).filter((name) => name !== 'app.asar')
   : []
 if (extraResources.length > 0) fail(`runtime resources must not carry anything beyond app.asar: ${extraResources.join(', ')}`)
-if (existsSync(join(unpacked, 'fluyt-shop'))) fail('unpacked runtime must not carry fluyt-shop; the Shop seed belongs under /usr/share/fluyt')
+if (existsSync(join(unpacked, 'fluyt-store'))) fail('unpacked runtime must not carry fluyt-store; the Store seed belongs under /usr/share/fluyt')
 if (existsSync(join(unpacked, 'install.sh'))) fail('unpacked runtime must not carry install.sh; the system package is a .deb')
 
-if (!existsSync(join(shopDir, 'fluyt.json')) || !existsSync(join(shopDir, 'package.json'))) {
-  fail(`built Fluyt Shop payload not found: ${shopDir} (run just build-shop first)`)
+const storePkgFile = join(storeDir, 'package.json')
+if (!existsSync(storePkgFile)) {
+  fail(`built Fluyt Store payload not found: ${storeDir} (run just build-store first)`)
 }
+let storePkg
+try {
+  storePkg = JSON.parse(readFileSync(storePkgFile, 'utf8'))
+} catch (e) {
+  fail(`Fluyt Store package.json is not valid JSON (${storePkgFile}): ${e instanceof Error ? e.message : String(e)}`)
+}
+if (storePkg.name !== 'fluyt-store') fail(`built Store payload has package name "${storePkg.name}", expected "fluyt-store"`)
 if (!existsSync(iconFile)) fail(`runtime icon not found: ${iconFile}`)
 
-for (const name of ['fluyt-shop.sh', 'fluyt-fluyt-shop.desktop', 'postinst', 'postrm']) {
+for (const name of ['fluyt-store.sh', 'fluyt-fluyt-store.desktop', 'postinst', 'postrm']) {
   if (!existsSync(join(linuxBuild, name))) fail(`missing Linux package asset: ${join(linuxBuild, name)}`)
 }
 
@@ -109,18 +117,18 @@ try {
 
   mkdirSync(join(root, 'usr', 'bin'), { recursive: true })
   symlinkSync('/opt/fluyt/fluyt-runtime', join(root, 'usr', 'bin', 'fluyt-runtime'))
-  copyFileSync(join(linuxBuild, 'fluyt-shop.sh'), join(root, 'usr', 'bin', 'fluyt-shop'))
-  chmodSync(join(root, 'usr', 'bin', 'fluyt-shop'), 0o755)
+  copyFileSync(join(linuxBuild, 'fluyt-store.sh'), join(root, 'usr', 'bin', 'fluyt-store'))
+  chmodSync(join(root, 'usr', 'bin', 'fluyt-store'), 0o755)
 
-  const seedDir = join(root, 'usr', 'share', 'fluyt', 'fluyt-shop')
+  const seedDir = join(root, 'usr', 'share', 'fluyt', 'fluyt-store')
   mkdirSync(dirname(seedDir), { recursive: true })
-  cpSync(shopDir, seedDir, { recursive: true, dereference: true })
+  cpSync(storeDir, seedDir, { recursive: true, dereference: true })
 
   const applicationsDir = join(root, 'usr', 'share', 'applications')
   mkdirSync(applicationsDir, { recursive: true })
   copyFileSync(
-    join(linuxBuild, 'fluyt-fluyt-shop.desktop'),
-    join(applicationsDir, 'fluyt-fluyt-shop.desktop')
+    join(linuxBuild, 'fluyt-fluyt-store.desktop'),
+    join(applicationsDir, 'fluyt-fluyt-store.desktop')
   )
 
   const iconDir = join(root, 'usr', 'share', 'icons', 'hicolor', '256x256', 'apps')

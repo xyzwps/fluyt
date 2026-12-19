@@ -2,28 +2,28 @@
 /**
  * `fluyt` — the fluyt build CLI.
  *
- * An fluyt app is a standard Electron app: you develop and build it with your own
- * Electron tooling, then stage the runnable app directory (the one `electron <dir>`
- * launches) with a projected `fluyt.json`. Nothing in the app's code changes.
+ * A fluyt app is a standard Electron app: you develop and build it with your own
+ * Electron tooling, then package the runnable app directory (the one `electron <dir>`
+ * launches) into a `.fluyt` file. Nothing in the app's code changes.
  *
- *   fluyt build [app-dir] [--out <dir>]       build an fluyt React app into <app-dir>/dist, then stage it
- *   fluyt dev [app-dir]                       run an fluyt React app in dev mode (Vite HMR + Electron)
+ *   fluyt build [app-dir] [--out <dir>]       build a fluyt React app into <app-dir>/dist, then package it
+ *   fluyt dev [app-dir]                       run a fluyt React app in dev mode (Vite HMR + Electron)
  */
 
 import { buildApp } from '../lib/build.mjs'
 import { devApp } from '../lib/dev.mjs'
 
-const USAGE = `fluyt — build a standard Electron app into an fluyt-installable directory
+const USAGE = `fluyt — package a standard Electron app as a .fluyt file
 
   fluyt build [app-dir] [--out <dir>]
-      Build an fluyt React app (main.tsx + main.ts + optional backend.ts, importing
+      Build a fluyt React app (main.tsx + main.ts + optional backend.ts, importing
       @fluyt/app-kit) into <app-dir>/dist, a runnable Electron app directory, then
-      stage it at <out>/<id>/ with the projected fluyt.json manifest. An app directory
-      without main.tsx is validated and staged as-is. Default app-dir: current directory.
+      package it as <out>/<id>-<version>.fluyt. An app directory without main.tsx is
+      validated and packaged as-is. Default app-dir: current directory.
       Default out: dist-apps.
 
   fluyt dev [app-dir]
-      Run an fluyt React app in dev mode: Vite dev server for the renderer, watched
+      Run a fluyt React app in dev mode: Vite dev server for the renderer, watched
       esbuild bundles for main/preload/backend, and Electron pointed at the dev server
       (restarts when main/preload/backend rebuild). A plain Electron app directory is
       launched directly. Default app-dir: current directory.
@@ -63,8 +63,8 @@ async function main() {
   if (command === 'build') {
     if (positionals.length > 1) throw new Error('usage: fluyt build [app-dir] [--out <dir>]')
     const appDir = positionals[0] ?? '.'
-    const { dir, manifest } = await buildApp({ appDir, outRoot: flags.out ?? 'dist-apps' })
-    console.log(`built ${manifest.id}@${manifest.version} → ${dir}`)
+    const { file, app } = await buildApp({ appDir, outRoot: flags.out ?? 'dist-apps' })
+    console.log(`packaged ${app.id}@${app.version} → ${file}`)
     return
   }
 

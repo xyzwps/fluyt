@@ -3,7 +3,7 @@
  * the process-and-fs implementation is fed in from outside.
  *
  * `backend.ts` fills a `BackendIo` with node:fs (the bundled backend process); tests hook the same
- * `handle` onto TestFluyt's in-memory volume — what gets tested is that real backend's logic, not a re-copied one.
+ * `handle` onto an in-memory volume — what gets tested is that real backend's logic, not a re-copied one.
  *
  * Why these verbs belong to the app: the renderer only renders. Reading file sizes, grabbing the first
  * few hundred bytes of a subtitle, moving the shared subtitle copy into the cache dir, clearing temp

@@ -10,7 +10,6 @@ export interface AppMeta {
   frameless?: boolean
   defaultWidth?: number
   defaultHeight?: number
-  platforms?: ('windows' | 'macos' | 'linux')[]
 }
 
 export interface AppPaths {

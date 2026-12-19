@@ -5,6 +5,8 @@ export const STR: Dict = {
     'nav.store': '商店',
     'nav.installed': '已安装',
     'search.placeholder': '搜索应用（名称 / id / 描述）',
+    'drop.hint': '提示：把 .fluyt 文件拖进窗口即可安装',
+    'drop.onlyFluyt': '请拖入 .fluyt 文件',
     'action.refresh': '刷新',
     'action.install': '安装',
     'action.installing': '安装中…',
@@ -14,6 +16,8 @@ export const STR: Dict = {
     'action.uninstalling': '卸载中…',
     'action.launch': '启动',
     'action.launching': '启动中…',
+    'action.createShortcut': '创建快捷方式',
+    'action.creatingShortcut': '正在创建…',
     'action.upgradeRuntime': '升级 Runtime',
     'action.upgradingRuntime': '正在升级 Runtime…',
     'state.loading': '正在读取软件源…',
@@ -38,15 +42,19 @@ export const STR: Dict = {
     'notice.installed': '已安装 {name} {version}',
     'notice.upgraded': '已升级 {name} 到 {version}',
     'notice.uninstalled': '已卸载 {name}；应用数据已保留',
-    'notice.selfRestarting': '正在把 Fluyt Shop 升级到 {version}，应用即将重启…',
+    'notice.shortcutCreated': '已为 {name} 创建快捷方式',
+    'notice.selfRestarting': '正在把 Fluyt Store 升级到 {version}，应用即将重启…',
     'notice.runtimeRestarting': 'Fluyt Runtime 即将升级到 {version}，安装完成后商店会自动重新打开…',
     'confirm.uninstall': '卸载「{name}」？\n应用目录和快捷方式会被删除，应用数据（data/{id}）保留。',
-    'confirm.runtime': '把 Fluyt Runtime 从 {from} 升级到 {to}？\n安装新的 runtime 包（Linux 上会请求管理员授权）完成后，商店会自动重新打开。'
+    'confirm.runtime':
+      '把 Fluyt Runtime 从 {from} 升级到 {to}？\n安装新的 runtime 包（Windows 全用户安装或 Linux 上会请求管理员授权）完成后，商店会自动重新打开。'
   },
   en: {
     'nav.store': 'Store',
     'nav.installed': 'Installed',
     'search.placeholder': 'Search apps (name / id / description)',
+    'drop.hint': 'Tip: drop a .fluyt file into this window to install it',
+    'drop.onlyFluyt': 'Drop .fluyt files to install',
     'action.refresh': 'Refresh',
     'action.install': 'Install',
     'action.installing': 'Installing…',
@@ -56,6 +64,8 @@ export const STR: Dict = {
     'action.uninstalling': 'Uninstalling…',
     'action.launch': 'Launch',
     'action.launching': 'Launching…',
+    'action.createShortcut': 'Create shortcut',
+    'action.creatingShortcut': 'Creating…',
     'action.upgradeRuntime': 'Upgrade Runtime',
     'action.upgradingRuntime': 'Upgrading Runtime…',
     'state.loading': 'Reading the tap…',
@@ -80,9 +90,11 @@ export const STR: Dict = {
     'notice.installed': 'Installed {name} {version}',
     'notice.upgraded': 'Upgraded {name} to {version}',
     'notice.uninstalled': 'Uninstalled {name}; app data was kept',
-    'notice.selfRestarting': 'Updating Fluyt Shop to {version}; the app is restarting…',
-    'notice.runtimeRestarting': 'Fluyt Runtime is updating to {version}; the shop reopens when it finishes…',
+    'notice.shortcutCreated': 'Created a shortcut for {name}',
+    'notice.selfRestarting': 'Updating Fluyt Store to {version}; the app is restarting…',
+    'notice.runtimeRestarting': 'Fluyt Runtime is updating to {version}; the store reopens when it finishes…',
     'confirm.uninstall': 'Uninstall "{name}"?\nThe app directory and shortcuts are removed; app data (data/{id}) is kept.',
-    'confirm.runtime': 'Upgrade Fluyt Runtime from {from} to {to}?\nThe shop reopens after the new runtime package is installed (Linux asks for admin authorization).'
+    'confirm.runtime':
+      'Upgrade Fluyt Runtime from {from} to {to}?\nThe store reopens after the new runtime package is installed (Windows all-users installs and Linux ask for admin authorization).'
   }
 }

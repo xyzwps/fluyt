@@ -1,27 +1,28 @@
 import { app, dialog } from 'electron'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { platformIdOf, platformIssue } from '@fluyt/contract'
-import { readAppManifest, resolveMainEntry, syncLinuxIcon, syncTaskbarIcon } from './app'
+import { readAppInfo, resolveMainEntry, syncLinuxIcon, syncTaskbarIcon } from './app'
 import { appDataDir } from './paths'
 import { recordRuntimeVersion } from './runtimeInfo'
 import { applyTaskbarIdentity } from './taskbar'
 
 /**
- * The Fluyt Runtime main process (0.5 model).
+ * The Fluyt Runtime main process.
  *
  * The runtime is a shared Electron install plus a thin launcher. An app is an installed
- * standard Electron app directory: the runtime only
- *   1. reads and validates the app-root `fluyt.json` and the platform gate,
+ * standard Electron app directory (`~/.fluyt/apps/<id>`, unzipped from a `.fluyt` package
+ * by Fluyt Store): the runtime only
+ *   1. reads and validates the app's package.json / optional fluyt.json and the platform gate,
  *   2. sets the app name and points `userData` at `~/.fluyt/data/<id>`,
  *   3. flattens an optional `icon.ico` into `~/.fluyt/icons/<id>.ico`,
  *   4. hooks per-window taskbar identity (and an optional --shot capture),
  *   5. loads the app's own main process entry from the app directory.
  *
- * There is no archive, no extraction, no bridge, no host DOM, no preload, no theme/i18n
- * layer — the app is a plain Electron app with its own main/preload/renderer and its own
- * window chrome. One app per launch, one process tree per app.
+ * There is no bridge, no host DOM, no injected preload, no theme/i18n layer — the app is a
+ * plain Electron app with its own main/preload/renderer and its own window chrome. One app
+ * per launch, one process tree per app.
  */
 
 const RUNTIME_NAME = process.platform === 'win32' ? 'Fluyt Runtime.exe' : 'fluyt-runtime'
@@ -30,7 +31,7 @@ const USAGE = `Fluyt Runtime: run one fluyt app
 
   ${RUNTIME_NAME} <app-dir>
 
-Install the runtime once; each app is installed by Fluyt Shop and opened by its launcher.`
+Install the runtime once; each app is installed by Fluyt Store and opened by its launcher.`
 
 function parseArgv(
   argv: readonly string[],
@@ -106,47 +107,37 @@ async function boot(): Promise<void> {
   }
   const appDir = resolve(process.cwd(), appDirArg)
   const runtimeDir = app.isPackaged ? null : process.argv[1] ? resolve(process.argv[1]) : null
-  const { manifest } = readAppManifest(appDir)
+  const { app: appInfo, packageJson } = readAppInfo(appDir)
 
   const current = platformIdOf(process.platform)
-  const issue = platformIssue(manifest, current)
+  const issue = platformIssue(appInfo, current)
   if (issue) {
     fatal(issue)
     return
   }
 
   // Before ready: app identity and the per-app data directory (a standard app reads app.getPath('userData'))
-  app.setName(manifest.name)
+  app.setName(appInfo.name)
   recordRuntimeVersion(app.getVersion())
-  const dataDir = appDataDir(manifest.id)
+  const dataDir = appDataDir(appInfo.id)
   mkdirSync(dataDir, { recursive: true })
   app.setPath('userData', dataDir)
 
-  const iconPath = syncTaskbarIcon(appDir, manifest)
-  if (process.platform === 'linux') syncLinuxIcon(appDir, manifest)
+  const iconPath = syncTaskbarIcon(appDir, appInfo)
+  if (process.platform === 'linux') syncLinuxIcon(appDir, appInfo)
 
-  const appPkgFile = join(appDir, 'package.json')
-  if (!existsSync(appPkgFile)) {
-    throw new Error('the app directory has no package.json: it is not a runnable Electron app')
-  }
-  let appPkg: unknown
-  try {
-    appPkg = JSON.parse(readFileSync(appPkgFile, 'utf8'))
-  } catch (e) {
-    throw new Error(`the app's package.json failed to parse: ${e instanceof Error ? e.message : String(e)}`)
-  }
-  const mainPath = resolveMainEntry(appDir, appPkg)
+  const mainPath = resolveMainEntry(appDir, packageJson)
 
   // present standard app argv: [execPath, ...args that were meant for the app]
   process.argv = [process.argv[0] as string, ...appArgs]
-  if (process.platform === 'win32') app.setAppUserModelId(`dev.xyzwp.fluyt.${manifest.id}`)
+  if (process.platform === 'win32') app.setAppUserModelId(`dev.xyzwp.fluyt.${appInfo.id}`)
   if (process.platform === 'linux') {
     const setDesktopName = (app as unknown as { setDesktopName?: (name: string) => void }).setDesktopName
-    if (typeof setDesktopName === 'function') setDesktopName.call(app, `fluyt-${manifest.id}.desktop`)
+    if (typeof setDesktopName === 'function') setDesktopName.call(app, `fluyt-${appInfo.id}.desktop`)
   }
 
   app.on('browser-window-created', (_event, window) => {
-    applyTaskbarIdentity(window, { id: manifest.id, name: manifest.name, appDir, iconPath, runtimeDir })
+    applyTaskbarIdentity(window, { id: appInfo.id, name: appInfo.name, appDir, iconPath, runtimeDir })
   })
   if (shotPath) installShotHook(shotPath)
 

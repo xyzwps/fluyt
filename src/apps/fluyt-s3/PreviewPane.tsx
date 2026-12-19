@@ -17,7 +17,7 @@ import './icons.ts'
  * pane of a file manager: nothing selected, nothing occupies the space; only on selection
  * does it fetch bytes (each fetch is one more call handed to the backend). Details and
  * bytes are two calls — the over-the-ceiling case asks only for details and never pulls
- * those tens of megabytes (criterion OS-019).
+ * those tens of megabytes.
  */
 export function PreviewPane({
   api,

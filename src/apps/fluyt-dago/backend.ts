@@ -1,15 +1,15 @@
 /**
- * Dago's backend: shipped inside the package, spawned by the runtime as its own process.
+ * Dago's backend: shipped inside the package, spawned by @fluyt/app-kit as its own process.
  *
- * Its existence rides on a convention, not the manifest: the packaging pipeline compiles this
- * file (together with the `backendStore.ts` it imports) into the `backend.js` at the package root,
- * and the runtime only spawns a process when it finds that entry in the package.
- * All data handling lives here — the renderer keeps only dialogs and display, and the bridge has
- * no file surface.
+ * It needs no configuration: `fluyt build` compiles this
+ * file (together with the `backendStore.ts` it imports) into `backend.js` at the package root,
+ * and @fluyt/app-kit starts a process for it.
+ * All data handling lives here — the renderer keeps only dialogs and display, and the preload
+ * bridge has no file surface.
  *
- * The wire and its rules (contract: the backend section of the fluyt docs):
- *   - the FIRST thing after start is `{ ready: true }`; only then does the runtime feed calls in;
- *   - the runtime sends `{ seq, method, payload }`; the reply is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ * The wire and its rules (the @fluyt/app-kit backend protocol):
+ *   - the FIRST thing after start is `{ ready: true }`; only then does the app shell feed calls in;
+ *   - the app shell sends `{ seq, method, payload }`; the reply is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
  *   - the data directory comes from `FLUYT_DATA_DIR` — the same directory the renderer talks about, old data stays put.
  *
  * A crash never drags the window down: in-flight calls hear "backend program exited", and the next
@@ -20,7 +20,7 @@ import { mkdir, copyFile, readFile, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { handle, type BackendIo } from './backendStore'
 
-/** The message port the runtime (utilityProcess) hands us — Electron's typings aren't here; declare the shape we use */
+/** The message port @fluyt/app-kit (utilityProcess) hands us — Electron's typings aren't here; declare the shape we use */
 interface ParentPort {
   on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string; payload?: unknown } }) => void): void
   postMessage(message: unknown): void

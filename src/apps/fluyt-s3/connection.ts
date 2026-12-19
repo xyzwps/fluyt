@@ -50,8 +50,7 @@ export interface SourceInput {
 /**
  * Turn the five UI fields into a Source; when that fails, hand back one readable reason.
  *
- * The wording is part of the contract (scenario OS-002 in the book pins these very
- * sentences), so it lives here, not in a component. Deliberately nothing beyond
+ * The wording lives here, not in a component, so every caller shares one phrasing. Deliberately nothing beyond
  * "add an http:// for you" or "strip the trailing slash" is done: a mistyped
  * address must be visible on the spot — silently rewriting it means that when the
  * endpoint changes later, nobody can tell which one was actually connected.
