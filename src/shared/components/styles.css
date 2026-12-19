@@ -1,10 +1,10 @@
 /*
  * Tailwind entry for @fluyt/components — the one place shadcn's token names get a value.
 
- * The palette itself is not declared here: every mapping points at a variable the SDK already
- * ships (src/sdk/styles/fluyt.css, under html[data-theme=...]), so switching the host theme
- * restyles these components with no second source of colors. A new token that has no fluyt
- * counterpart does not get invented here — it is added to the SDK stylesheet instead.
+ * The palette itself is not declared here: every mapping points at a variable @fluyt/app-kit
+ * provides (app-kit/styles.css, under html[data-theme=...]), so switching the app theme
+ * restyles these components with no second source of colors. A new token that has no shared
+ * counterpart does not get invented here — it is added to the app-kit stylesheet instead.
  *
  * `@source` is explicit because the vite plugin's automatic content detection starts at each
  * app's root, and the vendored sources under ./ui are outside it.
@@ -15,7 +15,7 @@
 
 @source '.';
 
-/* The host's theme attribute, not a .dark class: src/sdk/ui/theme.ts owns data-theme. */
+/* The theme attribute set by @fluyt/app-kit, not a .dark class. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 @theme inline {

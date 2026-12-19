@@ -1,6 +1,6 @@
 import type { AppApi } from '@fluyt/app-kit'
 import { t as translate, tn, pickLang, type Lang } from './i18n.ts'
-// vite bakes this string at build time; the settings view is the only reader (AL-062)
+// vite bakes this string at build time; the settings view is the only reader
 import { version as appVersion } from './package.json'
 import {
   COMMAND_TYPES,

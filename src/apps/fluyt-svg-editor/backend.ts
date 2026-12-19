@@ -1,21 +1,21 @@
 /**
- * The canvas editor's backend: shipped inside the package, started by the runtime as its own process.
+ * The canvas editor's backend: shipped inside the package, started by @fluyt/app-kit as its own process.
  *
- * It exists by convention, not through the manifest: the packaging pipeline compiles this file
- * (together with the `backendStore.ts` it imports) into that `backend.js` at the package root,
- * and the runtime only spawns a process when it sees that entry inside the package.
+ * It needs no configuration: `fluyt build` compiles this file
+ * (together with the `backendStore.ts` it imports) into `backend.js` at the package root,
+ * and @fluyt/app-kit starts a process for it.
  * Everything that touches the disk lives here — export writes, picked files, storing font copies;
- * the render side is left with the canvas and the dialogs, so the bridge no longer needs an fs face.
+ * the render side is left with the canvas and the dialogs, so the preload bridge needs no fs surface.
  *
- * The wire and its rules (contract: the backend section of the fluyt docs):
- *   - the **first thing** after start-up is sending `{ ready: true }`; only then does the runtime
+ * The wire and its rules (the @fluyt/app-kit backend protocol):
+ *   - the **first thing** after start-up is sending `{ ready: true }`; only then does the app shell
  *     feed calls in;
- *   - the runtime sends `{ seq, method, payload }`, the reply is `{ seq, ok: true, value }`
+ *   - the app shell sends `{ seq, method, payload }`, the reply is `{ seq, ok: true, value }`
  *     or `{ seq, ok: false, error }`;
  *   - the data directory comes from `FLUYT_DATA_DIR` — the same directory the render side is
  *     told about, so font copies stay put.
  *
- * Its crash does not drag the window down: calls in flight hear 「后端程序中途退出」 (the runtime's
+ * Its crash does not drag the window down: calls in flight hear 「后端程序中途退出」 (app-kit's
  * own wording), and the next call brings up a fresh process.
  */
 
@@ -23,7 +23,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { handle, type BackendIo } from './backendStore'
 
-/** The message port runtime (utilityProcess) hands over — Electron's typings are not in scope here, so declare the shape we need */
+/** The message port @fluyt/app-kit (utilityProcess) hands over — Electron's typings are not in scope here, so declare the shape we need */
 interface ParentPort {
   on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string; payload?: unknown } }) => void): void
   postMessage(message: unknown): void

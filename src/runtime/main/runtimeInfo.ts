@@ -4,7 +4,7 @@ import { fluytHome } from './paths'
 
 export const RUNTIME_INFO_FILE = 'runtime.json'
 
-/** Record the running runtime's version so the shop can compare it against the tap */
+/** Record the running runtime's version so Fluyt Store can compare it against the tap */
 export function recordRuntimeVersion(version: string): string {
   const home = fluytHome()
   mkdirSync(home, { recursive: true })

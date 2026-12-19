@@ -2,17 +2,13 @@
  * @fluyt/components - base UI parts shared by the fluyt apps.
  *
  * Vendored shadcn/ui sources (new-york-v4) over Radix primitives, styled through Tailwind
- * utilities whose color tokens are mapped onto the palette the SDK already ships
- * (./styles.css). Nothing here owns wording: every visible or accessible string arrives as a prop,
- * and the package imports neither fluyt-sdk nor @fluyt/runtime.
- *
- * Apps reach for these before writing a control themselves — see AGENTS.md「写界面的规矩」.
- * The raw parts (Select*, Dialog*, Tabs*, …) stay exported for the shapes the thin wrappers
- * in ./fields.tsx do not cover.
+ * utilities whose color tokens are mapped onto the palette in ./styles.css. Nothing here owns
+ * wording: every visible or accessible string arrives as a prop, and the package imports neither
+ * @fluyt/app-kit nor @fluyt/runtime.
  */
 
-// The stylesheet travels with the module, the way the SDK host loads its own (src/sdk/ui/host.tsx):
-// an app that uses a component never has to remember a second import.
+// The stylesheet travels with the module so an app that uses a component never has to remember
+// a second import.
 import './styles.css'
 
 export { cn } from './cn.ts'

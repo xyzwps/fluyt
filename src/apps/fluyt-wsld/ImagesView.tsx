@@ -364,9 +364,9 @@ export function ImagesView({ runner }: { runner: WslcRunner }): JSX.Element {
 
       {/* One dialog holds both halves of a pull: the reference box, and once it runs the command
           line, the waited time, the output and the closing sentence. It never closes itself
-          (IM-046), so the next reference goes in right here (IM-048); while a pull is in flight
+          after a completed pull, so the next reference goes in right here; while a pull is in flight
           Escape and the outside click are refused — the round being watched must not vanish under
-          a stray click (IM-040~047). */}
+          a stray click. */}
       <Dialog
         open={pullOpen}
         onOpenChange={(next) => {

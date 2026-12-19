@@ -49,10 +49,10 @@ import {
 } from './run'
 
 /**
- * The `wslc run` page (the shadow of the RB book).
+ * The `wslc run` page.
  *
  * The form is the single source of truth: the command, the validation, and the clickability are
- * all computed on the spot from the same RunSpec (RB-003/008). This page stays usable on machines
+ * all computed on the spot from the same RunSpec. This page stays usable on machines
  * without wslc — filling the form, assembling the command, copying, and read-back never touch a
  * process; only pressing "Run here" ever speaks the missing-wslc sentence.
  *
@@ -60,7 +60,7 @@ import {
  * option it writes underneath — or beside the box, for a tick box. Those option strings are
  * `RUN_FLAGS` — the same constants `runArgs` emits — so a hint can never quote a flag the command
  * does not carry. The
- * accessible name keeps the whole sentence the booklets quote ("Container name (--name)"); splitting
+ * accessible name keeps the whole sentence ("Container name (--name)"); splitting
  * it is a matter of painting, not of naming.
  *
  * All display wording lives in lang.ts: notices and errors are held in state as {key,vars}/{raw},
@@ -165,7 +165,7 @@ function CheckField({
   inline
 }: {
   label: string
-  /** The sentence a screen reader says, and the one the booklets quote */
+  /** The sentence a screen reader says */
   aria: string
   flag?: string
   testId?: string
@@ -191,7 +191,7 @@ function CheckField({
  * The shared picker built from the library's raw parts.
  *
  * The thin `SelectField` covers a pick that only reports back what was chosen; these two also have
- * to answer "which tier does this picker currently read" (RB-032/035/037), and the harness reads
+ * to answer "which tier does this picker currently read", and the harness reads
  * that off the control's own `data-value` — a hook SelectField puts on its options but not on its
  * trigger. The wording is unchanged: every label comes from lang.ts or is the wslc value itself.
  */
@@ -312,7 +312,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
     setSpec((s) => ({ ...s, [key]: s[key].map((row, i) => (i === index ? { ...row, ...part } : row)) }))
   }, [])
 
-  /* ---------------- image candidates: a helping hand, not a roadblock (RB-038/039) ---------------- */
+  /* ---------------- image candidates: a helping hand, not a roadblock ---------------- */
 
   useEffect(() => {
     if (!runner || candidatesFetched.current) return
@@ -324,7 +324,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
       })
   }, [runner])
 
-  /* ---------------- copy and read-back (RB-025~033) ---------------- */
+  /* ---------------- copy and read-back ---------------- */
 
   /** The clipboard goes through the native browser surface (not the bridge); if it is unavailable, say so once as a failure */
   const clipboardFace = (): Clipboard => {
@@ -360,7 +360,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
     }
     const parsed = tryParseRun(text)
     if (parsed === null) {
-      // Anything unintelligible leaves the form untouched (RB-029)
+      // Anything unintelligible leaves the form untouched
       setNotice(null)
       setError({ key: 'run.notRun' })
       return
@@ -370,7 +370,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
     setError(null)
   }
 
-  /* ---------------- in-place execution (RB-020~024, 042) ---------------- */
+  /* ---------------- in-place execution ---------------- */
 
   const execute = (): void => {
     if (busyRef.current || !canRun) return
@@ -380,7 +380,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
       setError({ key: 'wslc.missing' })
       return
     }
-    // Recorded at the press, regardless of outcome (RB-042)
+    // Recorded at the press, regardless of outcome
     setHistory((prev) => recordRunHistory(prev, runCommand(spec), Date.now()))
 
     const jobId = nextJobId('run')
@@ -463,7 +463,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
         stdoutRaw.current += chunk.text
         ingest(chunk.text, (line) => appendLines([line]))
       } else {
-        // stderr never enters the output box: its sentence is spoken, cleaned, by the error bar — the boilerplate must not stay on screen (RB-024)
+        // stderr never enters the output box: its sentence is spoken, cleaned, by the error bar — the boilerplate must not stay on screen
         stderrRaw.current += chunk.text
       }
       return
@@ -498,7 +498,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
     }
   })
 
-  // The output box stays pinned to the most recently written line (RB-051)
+  // The output box stays pinned to the most recently written line
   useEffect(() => {
     const el = box.current
     if (el) el.scrollTop = el.scrollHeight
@@ -577,7 +577,7 @@ export function RunView({ api, runner }: Props): JSX.Element {
             />
             <Field label={fieldName('lbl.pullPolicy')} flag={RUN_FLAGS.pullPolicy}>
               {/* "No policy picked" is the empty value: the picker reads its own placeholder line,
-                  which is exactly the sentence RB-035 pins (RB-003 leaves --pull off the command). */}
+                  and --pull stays off the command. */}
               <Picker
                 label={fieldAria('lbl.pullPolicy', RUN_FLAGS.pullPolicy)}
                 testId="compose-pull-policy"

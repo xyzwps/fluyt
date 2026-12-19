@@ -1,7 +1,7 @@
 {
   "name": "@fluyt/cli",
-  "version": "0.5.0-rc2",
-  "description": "Fluyt app builder: build and stage a standard Electron app into an installable app directory",
+  "version": "0.5.0-rc3",
+  "description": "Fluyt app builder: build a standard Electron app into a .fluyt package",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -24,6 +24,7 @@
     "@tailwindcss/vite": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "esbuild": "catalog:",
+    "fflate": "catalog:",
     "vite": "catalog:"
   }
 }

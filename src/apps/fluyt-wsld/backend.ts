@@ -1,14 +1,14 @@
 /**
  * The backend that ships with the wsld app: this file finds and spawns the wslc executable on its
- * own — the runtime does not know about it.
+ * own — @fluyt/app-kit does not know about it.
  *
- * It is the bundled `backend.js` in the app directory (the build bundles this
- * file to the app root); the runtime only starts it as a Node process and feeds calls in;
+ * It is the bundled `backend.js` in the app directory (`fluyt build` bundles this
+ * file to the app root); @fluyt/app-kit starts it as a Node process and feeds calls in;
  * `child_process` along this line is an ordinary capability, not a privilege.
  *
- * The wire and its rules (contract: the backend section of the fluyt docs):
- *   - the **first thing** after startup is to send `{ ready: true }`; only then does the runtime feed calls in;
- *   - the runtime sends `{ seq, method, payload }`; the reply is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
+ * The wire and its rules (the @fluyt/app-kit backend protocol):
+ *   - the **first thing** after startup is to send `{ ready: true }`; only then does the app shell feed calls in;
+ *   - the app shell sends `{ seq, method, payload }`; the reply is `{ seq, ok: true, value }` or `{ seq, ok: false, error }`;
  *   - work that must stream to the UI is pushed proactively via `{ event: true, method, payload }` —
  *     `invoke` waits 30 seconds for a reply, and `logs -f` follows logs indefinitely, so `start`
  *     replies at submission while output and completion travel as `job:chunk` / `job:exit`.
@@ -25,7 +25,7 @@ import { existsSync, statSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 
-/** The message port runtime (utilityProcess) gives this process — Electron's typings are not here, so declare the shape we use */
+/** The message port @fluyt/app-kit (utilityProcess) gives this process — Electron's typings are not here, so declare the shape we use */
 interface ParentPort {
   on(event: 'message', handler: (ev: { data?: { seq?: number; method?: string; payload?: unknown } }) => void): void
   postMessage(message: unknown): void

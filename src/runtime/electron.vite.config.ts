@@ -6,8 +6,8 @@ import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
  *
  * The runtime has no preload and no renderer of its own — an fluyt app is a
  * standard Electron app that brings its own main/preload/renderer. The runtime's main
- * process is a thin launcher: validate the app manifest, point userData at the
- * app's data directory, hook per-window taskbar identity, then load the app's main.
+ * process is a thin launcher: validate the app's package.json + optional fluyt.json,
+ * point userData at the app's data directory, hook per-window taskbar identity, then load the app's main.
  */
 export default defineConfig({
   main: {

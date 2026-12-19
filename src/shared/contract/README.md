@@ -1,37 +1,29 @@
 # @fluyt/contract
 
-The fluyt shape contract (0.5 model): one implementation of "what an fluyt app
-looks like", called by both sides:
+The fluyt shape contract: one implementation of "what a fluyt app looks like", called by
+the builder (`@fluyt/cli`), the runtime (`@fluyt/runtime`) and Fluyt Store:
 
-- the builder (`@fluyt/cli`): validates a runnable Electron app directory and projects
-  the app-root manifest;
-- the runtime (`@fluyt/runtime`): validates the app-root manifest at launch and refuses
-  entries that escape the app directory.
+- the builder validates an Electron app directory and packages it as a `.fluyt` zip (single
+  `<id>/` root folder);
+- the runtime validates the unpacked app at launch and refuses entries that escape the app
+  directory;
+- Fluyt Store validates both tap downloads and manually dropped `.fluyt` files with the same
+  functions.
 
-An fluyt app is a standard Electron app (no SDK): the runnable app directory plus
-`fluyt.json` at its root. There is no archive layer.
+A fluyt app is a standard Electron app (no SDK): a runnable app directory plus an optional
+`fluyt.json` at its root. Its identity comes from its own `package.json`:
 
-```json
-{
-  "schemaVersion": 1,
-  "id": "my-app",
-  "name": "My App",
-  "version": "1.0.0",
-  "platforms": ["windows"]
-}
-```
-
-- `id` is the app's `package.json` `name` (`^[a-z][a-z0-9-]{0,31}$`).
-- `name` is `productName` (fallback `name`), `version` is `version`.
-- `platforms` is optional (omitted = every platform); it is the only fluyt-specific
-  input and comes from an optional `fluyt.json` in the app directory.
+- id = `name` (`^[a-z][a-z0-9-]{0,31}$`), display name = `productName` (fallback `name`),
+  version = `version`, entry = `main` (default `index.js`);
+- `fluyt.json` may only contain `platforms?: ('windows' | 'macos' | 'linux')[]`;
+  omitted or `null` means every platform;
 - `icon.ico` at the app directory root is optional: when present it is the Windows shell icon
-  (taskbar + shortcut, read from disk as-is; the builder only moves it). `icon.png` is the
-  optional Linux desktop icon counterpart.
+  (taskbar + shortcut, read from disk as-is). `icon.png` is the optional Linux desktop icon
+  counterpart.
 
 ## The tap (software source)
 
-The tap is a git repository; the shop app reads a local clone of it and release tooling
+The tap is a git repository; Fluyt Store reads a local clone of it and release tooling
 writes it. Two files plus an icon folder:
 
 - `apps.json` — JSON array of app entries:
@@ -45,7 +37,7 @@ writes it. Two files plus an icon folder:
     "version": "1.0.0",
     "platforms": ["windows"],
     "icon": "icons/my-app.ico",
-    "url": "https://github.com/xyzwps/fluyt/releases/download/app-my-app-v1.0.0/my-app-1.0.0.zip",
+    "url": "https://github.com/xyzwps/fluyt/releases/download/app-my-app-v1.0.0/my-app-1.0.0.fluyt",
     "sha256": "<64 lowercase hex>",
     "size": 123456
   }
@@ -76,6 +68,6 @@ writes it. Two files plus an icon folder:
 required, and a platform without an asset is simply not served there. `runtimeAssetFor(entry,
 platform)` returns that platform's asset or `null`.
 
-`tapAppsProblems`, `tapRuntimeProblems`, `tapEntryMatchProblems` (downloaded app manifest
-vs its entry), `runtimeAssetFor` and `compareVersions` are the shared judgement for publisher
-and shop.
+`appProblems`, `tapAppsProblems`, `tapRuntimeProblems`, `tapEntryMatchProblems` (unpacked app
+vs its entry), `runtimeAssetFor` and `compareVersions` are the shared judgement for builder,
+publisher, runtime and Store.

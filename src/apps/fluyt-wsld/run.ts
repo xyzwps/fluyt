@@ -1,9 +1,8 @@
 /**
- * The pure-function layer of `wslc run` command composing (the shadow of the RB book).
+ * The pure-function layer of `wslc run` command composing.
  *
  * All four pieces touch neither the UI nor processes:
- *   - `runArgs` assembles the form into a process-argument array (the assembly order is fixed, see
- *     fluyt-wsld-run.md RB-005);
+ *   - `runArgs` assembles the form into a process-argument array (the assembly order is fixed);
  *   - `runCommand` assembles the one line humans copy (same source as the argument array — there is
  *     no "preview one thing, run another");
  *   - `validateRunSpec` lists every problem at once; copy and in-place execution share this one validity check;
@@ -11,7 +10,7 @@
  *
  * Tokenizing and quoting are implemented as an inverse pair following CommandLineToArgvW semantics
  * (tokenize is quote's inverse function), guaranteeing display → copy → read-back → re-display is
- * byte-identical (RB-034). The original implementation of these semantics lives in wslc-desktop's
+ * byte-identical. The original implementation of these semantics lives in wslc-desktop's
  * RunCommandBuilder.cs; the observational basis is in its docs/notes/run-command.md.
  */
 

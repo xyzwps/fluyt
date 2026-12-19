@@ -2,7 +2,7 @@
  * The canvas editor's backend business: read files, write files, keep font copies in the data
  * directory — pure functions, with everything disk-shaped delegated to a single io object.
  *
- * `backend.ts` feeds it node:fs; the tests attach the very same `handle` to TestFluyt's in-memory
+ * `backend.ts` feeds it node:fs; the tests attach the very same `handle` to an in-memory
  * volume, so what gets exercised is the real backend's logic, not a second copy of it.
  *
  * The exposed methods (the render side's fileBridge.ts is the only speaker):
@@ -11,8 +11,7 @@
  *   saveFont {file, b64}   → null            the font copy goes to data/fonts/<file>, re-reading across sessions relies on it
  *   readFont {file}        → base64 | null
  *
- * Bytes always cross the wire as base64 (the line format between the backend and the render side,
- * same trade-off as the reader made):
+ * Bytes always cross the wire as base64 (the line format between the backend and the render side):
  * exported bitmaps and fonts are tens of KB to a few MB, and the extra third costs nothing between local processes.
  *
  * A failed read is not an error: `read` / `readFont` return null and the interface reads its own

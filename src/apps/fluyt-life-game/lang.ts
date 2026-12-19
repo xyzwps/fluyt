@@ -2,7 +2,7 @@ import type { Dict } from '@fluyt/app-kit'
 
 /**
  * Life Game's own words: en is the wording pinned verbatim by the LF book and the UI cases, zh is its
- * counterpart. The machinery (detection, switcher, persistence) is the SDK's; this file only holds
+ * counterpart. The machinery (detection, switcher, persistence) is @fluyt/app-kit's; this file only holds
  * sentences.
  *
  * The pattern-library lines mirror patterns.ts (names and notes there stay the en source of truth for

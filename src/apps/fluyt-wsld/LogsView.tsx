@@ -258,8 +258,8 @@ export function LogsView({ runner, containerRef, running, active }: Props): JSX.
     <div className="wsld__logs-pane">
       <div className="wsld__logbar row--wrap">
         <span className="wsld__field">{t('logs.lines')}</span>
-        {/* The shared picker from its raw parts: while a read runs the whole bar freezes (WL-017), and
-            the current tier has to be readable off the control (WL-007) — the thin SelectField carries
+        {/* The shared picker from its raw parts: while a read runs the whole bar freezes, and
+            the current tier has to be readable off the control — the thin SelectField carries
             neither the disabled flag nor a data-value on its trigger. */}
         <Select value={String(tail)} onValueChange={(next) => setTail(Number(next))} disabled={busy}>
           <SelectTrigger

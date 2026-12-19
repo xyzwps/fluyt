@@ -25,13 +25,12 @@
     "jsx": "react-jsx"
   },
   "include": [
-    "src/runtime/main/**/*.ts",
-    "src/shared/**/*.ts",
-    "src/runtime/electron.vite.config.ts"
+    "src/**/*.ts",
+    "src/**/*.tsx"
   ],
   "exclude": [
     "src/**/tests/**",
     "src/**/dist/**",
-    "src/shared/components/**"
+    "src/**/node_modules/**"
   ]
 }

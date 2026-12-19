@@ -9,7 +9,7 @@
  *     **how many pixels a cell draws on screen**.
  *   - How out-of-bounds neighbors count is **the edge stop's** business: wrap by default (opposite
  *     edges join, a glider can never crash), or wall (structures touching the edge shatter —
- *     that lesson must be visible too). Criteria: specs/fluyt-life-game.md LF-007 / LF-028.
+ *     that lesson must be visible too).
  *   - Alive is only 0/1, stored flat in a Uint8Array. 300×300 is 90000 cells and one generation is
  *     720k neighbor additions; the object- and Set-based shapes fall over first at this size.
  */
@@ -262,9 +262,8 @@ export interface Measurement {
  * Run from generation 0 and measure this configuration's period, per-period drift, and extinction
  * generation.
  *
- * Every number in the pattern library's notes comes from this (cases LF-015 through LF-019 pin
- * them), not from anyone's good memory. It only judges "what this thing actually does" — keep it
- * out of the per-frame hot path.
+ * Every number in the pattern library's notes comes from this, not from anyone's good memory.
+ * It only judges "what this thing actually does" — keep it out of the per-frame hot path.
  */
 export function measure(board: Board, maxGens: number): Measurement {
   const seen = new Map<string, { gen: number; x: number; y: number }>()

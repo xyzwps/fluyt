@@ -2,28 +2,30 @@
 /**
  * Release payload tooling for the tap:
  *   node code/make-release.mjs runtime-entry [--exe <setup.exe>] [--deb <runtime.deb>] [--version <v>] [--repo owner/repo] [--payload <dir>]
- *   node code/make-release.mjs apps-payload  [--dist-apps <dir>] [--zips <dir>] [--repo owner/repo] [--payload <dir>]
+ *   node code/make-release.mjs apps-payload  [--dist-apps <dir>] [--out <dir>] [--repo owner/repo] [--payload <dir>]
  *   node code/make-release.mjs merge-tap --tap <dir> [--payload <dir>]
  *
  * `runtime-entry` writes release/tap-payload/runtime.json from the built runtime packages;
- * `apps-payload` zips every dist-apps/<id> into release/zips/<id>-<version>.zip (+ .sha256)
- * and writes release/tap-payload/apps.json + icons/; `merge-tap` merges that payload into a
- * tap checkout (apps.json is a JSON array keyed by id, runtime.json is overwritten, icons
- * copied). Entry shapes are validated by @fluyt/contract before anything is written.
+ * `apps-payload` validates every dist-apps/*.fluyt package, copies it into release/apps/
+ * (+ .sha256) and writes release/tap-payload/apps.json + icons/; `merge-tap` merges that
+ * payload into a tap checkout (apps.json is a JSON array keyed by id, runtime.json is
+ * overwritten, icons copied). Entry shapes are validated by @fluyt/contract before anything
+ * is written.
  */
 
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { zipSync } from 'fflate'
+import { strFromU8, unzipSync } from 'fflate'
 import { debFileName } from './runtime-artifact.mjs'
 import {
-  MANIFEST_NAME,
+  FLUYT_CONFIG_NAME,
   TAP_APPS_FILE,
   TAP_RUNTIME_FILE,
   WINDOWS_ICON_NAME,
-  manifestProblems,
+  appProblems,
+  isInsideAppPath,
   tapAppsProblems,
   tapRuntimeProblems
 } from '@fluyt/contract'
@@ -59,26 +61,20 @@ function readJsonFile(file, label) {
   }
 }
 
+function parseJsonBytes(bytes, label) {
+  try {
+    return JSON.parse(strFromU8(bytes))
+  } catch (e) {
+    fail(`${label} is not valid JSON: ${e instanceof Error ? e.message : String(e)}`)
+  }
+}
+
 function sha256File(file) {
   return createHash('sha256').update(readFileSync(file)).digest('hex')
 }
 
 function releaseUrl(ghRepo, tag, fileName) {
   return `https://github.com/${ghRepo}/releases/download/${tag}/${fileName}`
-}
-
-function collectFiles(dir, base = dir, out = {}) {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name)
-    const st = statSync(full)
-    if (st.isDirectory()) {
-      collectFiles(full, base, out)
-    } else if (st.isFile()) {
-      const rel = relative(base, full).split(sep).join('/')
-      out[rel] = new Uint8Array(readFileSync(full))
-    }
-  }
-  return out
 }
 
 function runtimeAsset(ghRepo, version, file) {
@@ -154,10 +150,10 @@ function runtimeEntry(flags) {
 function appsPayload(flags) {
   const distRoot = resolve(flags['dist-apps'] ?? join(repo, 'dist-apps'))
   if (!existsSync(distRoot)) fail(`dist-apps not found: ${distRoot} (run just build-apps first)`)
-  const zipsDir = resolve(flags.zips ?? join(repo, 'release', 'zips'))
+  const outDir = resolve(flags.out ?? join(repo, 'release', 'apps'))
   const payloadDir = resolve(flags.payload ?? join(repo, 'release', 'tap-payload'))
   const payloadIcons = join(payloadDir, 'icons')
-  mkdirSync(zipsDir, { recursive: true })
+  mkdirSync(outDir, { recursive: true })
   mkdirSync(payloadDir, { recursive: true })
   rmSync(join(payloadDir, TAP_APPS_FILE), { force: true })
   rmSync(payloadIcons, { recursive: true, force: true })
@@ -166,51 +162,80 @@ function appsPayload(flags) {
   const ghRepo = flags.repo ?? DEFAULT_GITHUB_REPO
   const entries = []
   for (const name of readdirSync(distRoot)) {
-    const dir = join(distRoot, name)
-    if (!statSync(dir).isDirectory()) continue
-    const manifestFile = join(dir, MANIFEST_NAME)
-    if (!existsSync(manifestFile)) continue
-    const manifest = readJsonFile(manifestFile, manifestFile)
-    const problems = manifestProblems(manifest)
-    if (problems.length > 0) fail(`${manifestFile} is invalid:\n${problems.join('\n')}`)
-    const pkg = existsSync(join(dir, 'package.json'))
-      ? readJsonFile(join(dir, 'package.json'), join(dir, 'package.json'))
-      : {}
+    if (!name.endsWith('.fluyt')) continue
+    const file = join(distRoot, name)
+    if (!statSync(file).isFile()) continue
 
-    const zipName = `${manifest.id}-${manifest.version}.zip`
-    const zipBytes = zipSync(collectFiles(dir), { level: 6 })
-    const zipPath = join(zipsDir, zipName)
-    writeFileSync(zipPath, zipBytes)
-    const sha = createHash('sha256').update(zipBytes).digest('hex')
-    writeFileSync(`${zipPath}.sha256`, `${sha}  ${zipName}\n`, 'utf8')
+    let unzipped
+    try {
+      unzipped = unzipSync(new Uint8Array(readFileSync(file)))
+    } catch (e) {
+      fail(`${file} is not a valid .fluyt zip: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    const allKeys = Object.keys(unzipped)
+    for (const entry of allKeys) {
+      if (!isInsideAppPath(entry)) fail(`${file} contains an unsafe path: ${entry}`)
+    }
+    const entriesInZip = allKeys.filter((entry) => !entry.endsWith('/'))
+    if (entriesInZip.length === 0) fail(`${file} is empty`)
+    const roots = new Set(entriesInZip.map((entry) => entry.split('/')[0]))
+    if (roots.size !== 1) fail(`${file} must have one app folder at the archive root`)
+    const rootDir = [...roots][0]
+    const relativeEntries = []
+    for (const entry of entriesInZip) {
+      if (!entry.startsWith(`${rootDir}/`)) {
+        fail(`${file} has a file outside its app folder: ${entry}`)
+      }
+      relativeEntries.push(entry.slice(rootDir.length + 1))
+    }
+    const pkgBytes = unzipped[`${rootDir}/package.json`]
+    if (!pkgBytes) fail(`${file} has no package.json inside its app folder`)
+    const pkg = parseJsonBytes(pkgBytes, `${file}: package.json`)
+    const configBytes = unzipped[`${rootDir}/${FLUYT_CONFIG_NAME}`]
+    const fluytJson = configBytes ? parseJsonBytes(configBytes, `${file}: ${FLUYT_CONFIG_NAME}`) : undefined
+    const check = appProblems({ packageJson: pkg, fluytJson, entries: relativeEntries })
+    if (check.problems.length > 0 || !check.app) {
+      fail(`${file} is invalid:\n${check.problems.map((p) => '  · ' + p).join('\n')}`)
+    }
+    const app = check.app
+    if (rootDir !== app.id) {
+      fail(`${file} app folder is "${rootDir}", but its package.json name is "${app.id}"`)
+    }
+
+    const expectedName = `${app.id}-${app.version}.fluyt`
+    if (name !== expectedName) {
+      fail(`${file} file name does not match its contents (expected ${expectedName})`)
+    }
+    const target = join(outDir, name)
+    copyFileSync(file, target)
+    const sha = sha256File(target)
+    writeFileSync(`${target}.sha256`, `${sha}  ${name}\n`, 'utf8')
 
     let icon
-    const iconSrc = join(dir, WINDOWS_ICON_NAME)
-    if (existsSync(iconSrc)) {
-      icon = `icons/${manifest.id}.ico`
-      copyFileSync(iconSrc, join(payloadIcons, `${manifest.id}.ico`))
+    const iconBytes = unzipped[`${rootDir}/${WINDOWS_ICON_NAME}`]
+    if (iconBytes) {
+      icon = `icons/${app.id}.ico`
+      writeFileSync(join(payloadIcons, `${app.id}.ico`), iconBytes)
     }
 
     entries.push({
-      id: manifest.id,
-      name: manifest.name,
+      id: app.id,
+      name: app.name,
       ...(typeof pkg.description === 'string' && pkg.description !== '' ? { description: pkg.description } : {}),
-      version: manifest.version,
-      ...(manifest.platforms !== undefined ? { platforms: manifest.platforms } : {}),
+      version: app.version,
+      ...(app.platforms !== undefined ? { platforms: app.platforms } : {}),
       ...(icon !== undefined ? { icon } : {}),
-      url: releaseUrl(ghRepo, `app-${manifest.id}-v${manifest.version}`, zipName),
+      url: releaseUrl(ghRepo, `app-${app.id}-v${app.version}`, name),
       sha256: sha,
-      size: zipBytes.byteLength
+      size: statSync(target).size
     })
+    console.log(`✓ ${app.id} ${app.version} → ${relative(repo, target).split('\\').join('/')} (${statSync(target).size} bytes)`)
   }
   entries.sort((a, b) => a.id.localeCompare(b.id))
-  if (entries.length === 0) fail(`no built apps under ${distRoot}`)
+  if (entries.length === 0) fail(`no built .fluyt packages under ${distRoot}`)
   const problems = tapAppsProblems(entries)
   if (problems.length > 0) fail(`apps payload is invalid:\n${problems.join('\n')}`)
   writeFileSync(join(payloadDir, TAP_APPS_FILE), JSON.stringify(entries, null, 2) + '\n', 'utf8')
-  for (const entry of entries) {
-    console.log(`✓ ${entry.id} ${entry.version} → release/zips/${entry.id}-${entry.version}.zip (${entry.size} bytes)`)
-  }
 }
 
 function mergeTap(flags) {

@@ -41,7 +41,7 @@ import './fluyt-life-game.css'
  * big this window opens". The grid extent always carries a border; fine grid lines are drawn only
  * when cells are big enough, otherwise a tick line every ten cells holds the line.
  *
- * UI wording goes through lang.ts and the SDK's language machinery, so switching the language
+ * UI wording goes through lang.ts and @fluyt/app-kit's language machinery, so switching the language
  * re-paints every sentence on screen — including the notice held in state: it is stored as
  * {key, vars}/{nameKey}, never as finished text. The canvas draws cells, not words; nothing there
  * needs translating.
@@ -552,7 +552,7 @@ function Key({ testId, label, on, children, onClick }: KeyProps): JSX.Element {
   )
 }
 
-/* ---------- Stop keys: one lit key per strip, so the shared segmented control (CM-010/CM-011) ---------- */
+/* ---------- Stop keys: one lit key per strip, using the shared segmented control ---------- */
 
 interface SegItem {
   value: string
@@ -579,7 +579,7 @@ function Segment({
     <ToggleGroup
       type="single"
       value={value}
-      // A strip always keeps one key lit: clicking the lit one reports nothing (CM-011).
+      // A strip always keeps one key lit: clicking the lit one reports nothing.
       onValueChange={(next) => {
         if (next !== '') onPick(next)
       }}

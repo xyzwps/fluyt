@@ -1,17 +1,15 @@
 /**
- * Shape rules for an fluyt app (0.5 model).
+ * Shape rules for a fluyt app.
  *
- * An fluyt app is a standard Electron app directory (the thing `electron <dir>`
- * launches) with one small `fluyt.json` manifest at its root, projected at build
- * time. The builder and the runtime both call the same functions here — there is
- * one implementation of "what an app looks like", never two copies pinned by tests.
+ * A fluyt app is a standard Electron app directory plus an optional `fluyt.json`
+ * config (only `platforms`). Its identity comes from its own `package.json`:
+ * id = `name`, display name = `productName` (fallback `name`), version = `version`,
+ * entry = `main` (default `index.js`). The builder, the runtime and Fluyt Store call
+ * the same functions here — there is one implementation of "what an app looks like".
  */
 
-/** App-directory-root manifest projected by the builder (never written by the source app itself) */
-export const MANIFEST_NAME = 'fluyt.json'
-
-/** The one manifest-format version the runtime recognizes */
-export const SCHEMA_VERSION = 1
+/** Optional fluyt config at the app directory root (`platforms` only) */
+export const FLUYT_CONFIG_NAME = 'fluyt.json'
 
 /** Optional multi-size Windows shell icon at the app directory root (taskbar / shortcut) */
 export const WINDOWS_ICON_NAME = 'icon.ico'
@@ -22,11 +20,16 @@ export const LINUX_ICON_NAME = 'icon.png'
 /** The one and only shape of an app id; it is the app's package.json name */
 export const APP_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
 
-/** Running platform names in the manifest (UI language, not Node's win32/darwin/linux) */
+/** Running platform names in the config (UI language, not Node's win32/darwin/linux) */
 export const PLATFORM_IDS = ['windows', 'macos', 'linux'] as const
 export type PlatformId = (typeof PLATFORM_IDS)[number]
 
-/** Node's process.platform → manifest platform name; unrecognized values are 'unknown' */
+/** The fluyt-specific config file shape: only an optional platform list */
+export interface FluytConfig {
+  platforms?: PlatformId[] | null
+}
+
+/** Node's process.platform → app platform name; unrecognized values are 'unknown' */
 export function platformIdOf(nodePlatform: string): PlatformId | 'unknown' {
   if (nodePlatform === 'win32') return 'windows'
   if (nodePlatform === 'darwin') return 'macos'
@@ -34,15 +37,13 @@ export function platformIdOf(nodePlatform: string): PlatformId | 'unknown' {
   return 'unknown'
 }
 
-export interface PackageManifest {
-  schemaVersion: typeof SCHEMA_VERSION
+/** An app's identity, derived from its package.json + optional fluyt.json */
+export interface AppInfo {
   id: string
   name: string
   version: string
   platforms?: PlatformId[]
 }
-
-export const ALLOWED_KEYS = ['schemaVersion', 'id', 'name', 'version', 'platforms'] as const
 
 /** Shown when the app id (package.json name) fails the shape check */
 export const badAppId = (id: string): string =>
@@ -50,7 +51,7 @@ export const badAppId = (id: string): string =>
   `(the id doubles as the installed directory name, the data directory name and the taskbar identity)`
 
 /** The app fails the shape check: every reason listed, none swallowed */
-export const manifestRejected = (name: string, reasons: readonly string[]): string =>
+export const appRejected = (name: string, reasons: readonly string[]): string =>
   `This app cannot run: ${name}\n${reasons.map((r) => '  · ' + r).join('\n')}`
 
 /**
@@ -70,7 +71,7 @@ export function normalizeEntryPath(value: string): string {
 
 /** A human-readable reason when the app cannot run on the current platform, null when it can */
 export function platformIssue(
-  meta: Pick<PackageManifest, 'name' | 'platforms'>,
+  meta: Pick<AppInfo, 'name' | 'platforms'>,
   current: PlatformId | 'unknown'
 ): string | null {
   const wanted = meta.platforms
@@ -79,38 +80,25 @@ export function platformIssue(
   return `${meta.name} cannot run on this machine: it is only available on ${wanted.join(' / ')}; this machine is ${current}`
 }
 
-/** Shape check for the app-root manifest (what the runtime reads at launch) */
-export function manifestProblems(manifest: unknown, at = ''): string[] {
+/** Shape check for an optional source fluyt.json (only `platforms` is recognized) */
+export function fluytConfigProblems(config: unknown, at = FLUYT_CONFIG_NAME): string[] {
   const p = at ? `${at}: ` : ''
-  if (typeof manifest !== 'object' || manifest === null || Array.isArray(manifest)) {
-    return [`${p}the manifest must be a JSON object`]
+  if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+    return [`${p}must be a JSON object`]
   }
-  const m = manifest as Record<string, unknown>
+  const c = config as Record<string, unknown>
   const out: string[] = []
-
-  const unknown = Object.keys(m).filter((k) => !(ALLOWED_KEYS as readonly string[]).includes(k))
-  if (unknown.length > 0) {
-    out.push(`${p}unknown manifest field(s): ${unknown.join(', ')} (allowed: ${ALLOWED_KEYS.join(', ')})`)
+  const extra = Object.keys(c).filter((k) => k !== 'platforms')
+  if (extra.length > 0) {
+    out.push(`${p}unknown field(s): ${extra.join(', ')} (only platforms is read from fluyt.json)`)
   }
-  if (m.schemaVersion !== SCHEMA_VERSION) {
-    out.push(
-      `${p}manifest schemaVersion: only ${SCHEMA_VERSION} is recognized, got ${JSON.stringify(m.schemaVersion)} ` +
-        `(rebuild the app with a matching fluyt cli instead of forcing the app)`
-    )
-  }
-  if (typeof m.id !== 'string' || m.id === '') {
-    out.push(`${p}the manifest has no id, or the id is not a string`)
-  } else if (!APP_ID_PATTERN.test(m.id)) {
-    out.push(`${p}${badAppId(m.id)}`)
-  }
-  if (typeof m.name !== 'string' || m.name.trim() === '') out.push(`${p}the manifest has no name`)
-  if (typeof m.version !== 'string' || m.version.trim() === '') out.push(`${p}the manifest has no version`)
-
-  if (m.platforms !== undefined) {
-    if (!Array.isArray(m.platforms)) {
-      out.push(`${p}platforms must be an array of ${PLATFORM_IDS.join(' / ')}`)
+  if (c.platforms !== undefined && c.platforms !== null) {
+    if (!Array.isArray(c.platforms)) {
+      out.push(`${p}platforms must be an array of ${PLATFORM_IDS.join(' / ')} (or omitted / null for all platforms)`)
     } else {
-      const bad = m.platforms.filter((x) => typeof x !== 'string' || !(PLATFORM_IDS as readonly string[]).includes(x))
+      const bad = c.platforms.filter(
+        (x) => typeof x !== 'string' || !(PLATFORM_IDS as readonly string[]).includes(x)
+      )
       if (bad.length > 0) {
         out.push(
           `${p}platforms contains unknown entries: ${bad.map((b) => JSON.stringify(b)).join(', ')} (allowed: ${PLATFORM_IDS.join(', ')})`
@@ -121,31 +109,35 @@ export function manifestProblems(manifest: unknown, at = ''): string[] {
   return out
 }
 
-export interface SourceAppResult {
-  manifest: PackageManifest | null
+/** Read the platform list out of an already-validated config; null/empty means all platforms */
+export function configPlatforms(config: unknown): PlatformId[] | undefined {
+  if (typeof config !== 'object' || config === null || Array.isArray(config)) return undefined
+  const raw = (config as { platforms?: unknown }).platforms
+  if (!Array.isArray(raw) || raw.length === 0) return undefined
+  return raw as PlatformId[]
+}
+
+export interface AppCheckResult {
+  app: AppInfo | null
   /** Normalized `main` entry path (package-relative, forward slashes) */
   main: string | null
   problems: string[]
 }
 
 /**
- * Shape check for the builder's input: a runnable Electron app directory.
- *
- * Facts come from the app's own `package.json`: id = `name`, display name = `productName`
- * (fallback `name`), version = `version`, entry = `main` (default `index.js`). The only
- * fluyt-specific input is an optional `fluyt.json` in the app directory carrying
- * `platforms`; the manifest at the built app directory root is projected from both by
- * the builder.
+ * Shape check for an app directory: a runnable Electron app plus an optional fluyt.json.
+ * `entries` (paths relative to the app directory, forward slashes) lets the check verify
+ * the `main` entry exists.
  */
-export function sourceAppProblems(input: {
+export function appProblems(input: {
   packageJson: unknown
   fluytJson?: unknown
   entries?: readonly string[]
-}): SourceAppResult {
+}): AppCheckResult {
   const problems: string[] = []
   const pkg = input.packageJson
   if (typeof pkg !== 'object' || pkg === null || Array.isArray(pkg)) {
-    return { manifest: null, main: null, problems: ['package.json must be a JSON object'] }
+    return { app: null, main: null, problems: ['package.json must be a JSON object'] }
   }
   const p = pkg as Record<string, unknown>
 
@@ -182,44 +174,20 @@ export function sourceAppProblems(input: {
 
   let platforms: PlatformId[] | undefined
   if (input.fluytJson !== undefined) {
-    const aj = input.fluytJson
-    if (typeof aj !== 'object' || aj === null || Array.isArray(aj)) {
-      problems.push('fluyt.json in the app directory must be a JSON object')
-    } else {
-      const a = aj as Record<string, unknown>
-      const extra = Object.keys(a).filter((k) => k !== 'platforms')
-      if (extra.length > 0) {
-        problems.push(`fluyt.json has unknown field(s): ${extra.join(', ')} (only platforms is read from the app directory)`)
-      }
-      if (a.platforms !== undefined) {
-        if (!Array.isArray(a.platforms)) {
-          problems.push(`fluyt.json platforms must be an array of ${PLATFORM_IDS.join(' / ')}`)
-        } else {
-          const bad = a.platforms.filter(
-            (x) => typeof x !== 'string' || !(PLATFORM_IDS as readonly string[]).includes(x)
-          )
-          if (bad.length > 0) {
-            problems.push(
-              `fluyt.json platforms contains unknown entries: ${bad.map((b) => JSON.stringify(b)).join(', ')} (allowed: ${PLATFORM_IDS.join(', ')})`
-            )
-          } else {
-            platforms = a.platforms as PlatformId[]
-          }
-        }
-      }
-    }
+    const configProblems = fluytConfigProblems(input.fluytJson)
+    if (configProblems.length > 0) problems.push(...configProblems)
+    else platforms = configPlatforms(input.fluytJson)
   }
 
   if (problems.length > 0 || id === null || version === null || displayName === null) {
-    return { manifest: null, main: null, problems }
+    return { app: null, main: null, problems }
   }
 
-  const manifest: PackageManifest = {
-    schemaVersion: SCHEMA_VERSION,
+  const app: AppInfo = {
     id,
     name: displayName,
     version,
-    ...(platforms && platforms.length > 0 ? { platforms } : {})
+    ...(platforms !== undefined ? { platforms } : {})
   }
-  return { manifest, main, problems }
+  return { app, main, problems }
 }

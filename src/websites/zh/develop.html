@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>教程 · 构建你的 Electron 应用</title>
-    <meta name="description" content="做一个标准 Electron 应用，用一条 CLI 构建成可安装目录，再包成每用户安装器。" />
+    <meta name="description" content="做一个标准 Electron 应用，用一条 CLI 打包成 .fluyt 文件，再经 Fluyt Store 安装。" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="../assets/site.css" />
   </head>
@@ -36,10 +36,10 @@
         <header class="page-hero">
           <div class="eyebrow">Tutorial</div>
           <h1>构建你的 Electron 应用</h1>
-          <p class="page-lede">从 <code>electron .</code> 拉得起来的最小应用开始，四步走完构建、打安装器、运行。</p>
+          <p class="page-lede">从 <code>electron .</code> 拉得起来的最小应用开始，四步走完打包、安装、运行。</p>
           <div class="meta-row">
             <span class="meta-chip">4 steps</span>
-            <span class="meta-chip">Windows · NSIS</span>
+            <span class="meta-chip">Windows · Linux</span>
             <span class="meta-chip">Node.js ^20.19 || &gt;=22.12</span>
           </div>
         </header>
@@ -50,43 +50,41 @@
           <a href="#prep">开始之前</a>
           <a href="#what">Fluyt 应用是什么</a>
           <a href="#app">第 1 步 · 做一个能跑的 Electron 应用</a>
-          <a href="#build">第 2 步 · 构建</a>
-          <a href="#installer">第 3 步 · 生成并运行安装器</a>
+          <a href="#build">第 2 步 · 打包成 .fluyt</a>
+          <a href="#install">第 3 步 · 用 Fluyt Store 安装并运行</a>
           <a href="#launch">第 4 步 · 运行时在启动时做什么</a>
           <a href="#rules">参考</a>
         </nav>
 
         <article class="doc">
           <p>
-            这篇教程从一个最小的 Electron 应用起步，用一条 CLI 把它打成可安装的目录，再裹成每用户安装器。Fluyt
-            不改你写 Electron 的方式——应用里每一行都是普通 Electron 代码。
+            这篇教程从一个最小的 Electron 应用起步，用一条 CLI 把它打成 <code>.fluyt</code> 文件，再经 Fluyt Store
+            安装运行。Fluyt 不改你写 Electron 的方式——应用里每一行都是普通 Electron 代码。
           </p>
 
           <h2 class="sub" id="prep">开始之前</h2>
           <ul>
             <li>
-              先装好 Fluyt Runtime：<code>fluyt-runtime-Setup-&lt;version&gt;-x64.exe</code>（下载地址：待补）。
-              每用户安装，落在 <code>%USERPROFILE%\.fluyt\runtime</code>，不用管理员权限。
+              先装好 Fluyt Runtime：Windows 上是 <code>fluyt-runtime-Setup-&lt;version&gt;-x64.exe</code>（下载地址：待补），
+              可安装给所有用户（<code>C:\Program Files</code>）或当前用户（<code>%LocalAppData%\Programs</code>）；
+              Linux 上是 <code>fluyt-runtime_&lt;debian-version&gt;_amd64.deb</code>，用 <code>dpkg</code> /
+              <code>apt</code> 安装到 <code>/opt/fluyt</code>。安装运行时会同时装好 Fluyt Store。
             </li>
-            <li>
-              目前运行时和安装器只支持 Windows（开发只在 Windows 上做过），Linux 和 macOS 还在开发中。本篇用 Windows
-              路径和 NSIS。
-            </li>
+            <li>macOS 尚未适配。</li>
             <li>Node.js <code>^20.19.0 || &gt;=22.12.0</code>（CLI 需要）。</li>
-            <li>只有生成安装器那一步需要 NSIS（<code>winget install nsis.nsis</code>）。</li>
           </ul>
 
           <h2 class="sub" id="what">Fluyt 应用是什么</h2>
           <p>
             就是一个能直接跑的 Electron 应用目录——<code>electron &lt;dir&gt;</code> 拉得起来的那个。Fluyt
-            不要求你多写什么，唯一的可选输入是源目录里的 <code>fluyt.json</code>：<code>{ "platforms": ["windows"] }</code>
-            （<code>windows</code> / <code>macos</code> / <code>linux</code>，不写就是全平台）。
+            不要求你多写什么，唯一的可选配置是源目录里的 <code>fluyt.json</code>：<code>{ "platforms": ["windows"] }</code>
+            （<code>windows</code> / <code>macos</code> / <code>linux</code>，不写或 <code>null</code> 就是全平台）。
           </p>
           <p>
             应用 id 就是 <code>package.json</code> 的 <code>name</code>（1–32 个字符，小写字母开头，后面只能是小写字母、数字和
-            连字符），所以命令都不用另传 id。目录根上有多尺寸 <code>icon.ico</code>，Fluyt 直接拿来当任务栏和快捷方式图标；
-            没有也能构建、安装、运行，用运行时默认图标。<code>fluyt build</code> 读 <code>package.json</code>、检查目录、原样复制到
-            <code>dist-apps/&lt;id&gt;/</code>，再在根上写一份投影出来的 <code>fluyt.json</code>。它不会替你构建普通 Electron
+            连字符），所以命令都不用另传 id。目录根上有多尺寸 <code>icon.ico</code>，Fluyt 直接原样拿来当 Windows 任务栏和
+            快捷方式图标（可选的 <code>icon.png</code> 对应 Linux 桌面启动器）；没有也能构建、安装、运行，用默认图标。
+            <code>fluyt build</code> 读 <code>package.json</code>、检查目录，然后写出包文件——它不会替你构建普通 Electron
             项目，也不碰你的代码。
           </p>
 
@@ -130,64 +128,47 @@ app.on('window-all-closed', () => {
             这个目录。
           </p>
 
-          <h2 class="sub" id="build">第 2 步 · 构建</h2>
+          <h2 class="sub" id="build">第 2 步 · 打包成 .fluyt</h2>
           <p>在应用目录里运行构建器：</p>
           <pre><code>$ npx @fluyt/cli build
-built my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo</code></pre>
+packaged my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo-0.1.0.fluyt</code></pre>
           <p>
-            也可以指定别的目录和输出位置：<code>npx @fluyt/cli build &lt;app-dir&gt; --out dist-apps</code>。构建好的
-            应用目录会写到 <code>&lt;out&gt;/&lt;id&gt;</code>，默认输出目录是 <code>dist-apps</code>。
+            也可以指定别的目录和输出位置：<code>npx @fluyt/cli build &lt;app-dir&gt; --out dist-apps</code>。包会写到
+            <code>&lt;out&gt;/&lt;id&gt;-&lt;version&gt;.fluyt</code>，默认输出目录是 <code>dist-apps</code>。
           </p>
           <p>
-            没有归档这回事：<code>dist-apps/my-todo/</code> 就是可运行的应用目录原样复制，根上多一份构建器写的
-            <code>fluyt.json</code>：
+            一个 <code>.fluyt</code> 文件就是 zip，归档根下只有一个以应用 id 命名的文件夹：
           </p>
-          <pre><code>{
-  "schemaVersion": 1,
-  "id": "my-todo",
-  "name": "My Todo",
-  "version": "0.1.0"
-}</code></pre>
+          <pre><code>my-todo-0.1.0.fluyt
+  my-todo/
+    package.json
+    main.js
+    index.html</code></pre>
           <p>
-            别手写这份清单，改 <code>package.json</code>（或可选的源 <code>fluyt.json</code>）再构建一次。检查是全有或全无：id
-            形状不对、缺 <code>main</code>、源 <code>fluyt.json</code> 有多余字段，都会直接停下，把所有原因一次列出来。
+            没有投影出来的清单：<code>fluyt.json</code> 只是上面那份可选的源配置，原样复制。安装就是把这个文件解压到
+            <code>~/.fluyt/apps</code>，得到 <code>~/.fluyt/apps/my-todo/</code>。检查是全有或全无：id 形状不对、缺
+            <code>main</code>、源 <code>fluyt.json</code> 有多余字段，都会直接停下，把所有原因一次列出来。
           </p>
 
-          <h2 class="sub" id="installer">第 3 步 · 生成并运行安装器</h2>
-          <p>
-            把构建好的应用目录裹成每用户 NSIS 安装器。CLI 在 <code>PATH</code> 里找 <code>makensis</code>；也可以用
-            <code>--makensis &lt;path&gt;</code> 或环境变量 <code>FLUYT_MAKENSIS</code> 指过去。
-          </p>
-          <pre><code>$ winget install nsis.nsis
-$ npx @fluyt/cli installer dist-apps/my-todo
-installer built: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe
-SHA256 …
-installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre>
-          <p>
-            默认输出：<code>release/apps/&lt;id&gt;-Setup-&lt;version&gt;.exe</code>，旁边有一个 <code>.sha256</code>
-            文件。
-          </p>
-          <p>也可以先不生成安装器，直接用运行时跑这个构建好的应用目录：</p>
-          <pre><code>"%USERPROFILE%\.fluyt\runtime\Fluyt Runtime.exe" dist-apps\my-todo</code></pre>
-          <p>安装器干这几件事：</p>
+          <h2 class="sub" id="install">第 3 步 · 用 Fluyt Store 安装并运行</h2>
+          <p>发布有两种方式，安装也有两种方式：</p>
           <ul>
             <li>
-              先找 <code>%USERPROFILE%\.fluyt\runtime</code>（或 <code>FLUYT_PATH</code>）里的运行时，找不到就报错停下——应用安装器从不自带运行时。
+              发布：把应用信息更新到 <code>fluyt-tap</code> 仓库里，或把 <code>.fluyt</code> 文件直接发给用户。
             </li>
             <li>
-              每用户安装，不要管理员：应用目录直接铺到 <code>%USERPROFILE%\.fluyt\apps\my-todo\</code>（旧安装先整体清掉）。根上有
-              <code>icon.ico</code> 的话，向导、快捷方式和卸载项也用它。
-            </li>
-            <li>
-              在桌面和开始菜单各留一枚快捷方式，目标都是 <code>Fluyt Runtime.exe</code>，参数是这个安装目录。
-            </li>
-            <li>
-              卸载时只删 <code>%USERPROFILE%\.fluyt\apps\my-todo\</code> 和快捷方式；
-              <code>%USERPROFILE%\.fluyt\data\my-todo\</code> 原样保留。
+              安装：从 Fluyt Store 的应用列表里选，或把 <code>.fluyt</code> 文件拖进 Fluyt Store。
             </li>
           </ul>
           <p>
-            双击快捷方式直接开窗，没有确认门槛。还没有代码签名，Windows SmartScreen 第一次可能会拦一下——点「仍要运行」就行。
+            Fluyt Store 会把应用铺到 <code>~/.fluyt/apps/my-todo/</code>，并创建桌面快捷方式（Linux 上叫启动器，这里统一叫
+            快捷方式）。从快捷方式启动，直接开窗，没有确认门槛。还没有代码签名，Windows SmartScreen 第一次可能会拦一下——
+            点「仍要运行」就行。
+          </p>
+          <p>
+            既然安装只是解压，你也可以手动把 <code>.fluyt</code> 解压到 <code>~/.fluyt/apps</code>。这样装的应用不会自动
+            有快捷方式；打开 Fluyt Store 可以重建它的快捷方式。卸载会删掉应用目录和快捷方式/启动器，
+            <code>~/.fluyt/data/&lt;id&gt;</code> 原样保留。没有管理应用的命令行。
           </p>
 
           <h2 class="sub" id="launch">第 4 步 · 运行时在启动时做什么</h2>
@@ -195,21 +176,21 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
             运行时就是一份共享的 Electron 安装加一个很薄的启动器。应用启动时，在你的 <code>main</code> 跑起来之前，它先做五件事：
           </p>
           <ol>
-            <li>读应用目录根上的 <code>fluyt.json</code> 并校验；平台不匹配就拒绝启动。</li>
+            <li>读应用目录根上的 <code>package.json</code> 和可选 <code>fluyt.json</code> 并校验；平台不匹配就拒绝启动。</li>
             <li>
-              设好应用名，把 <code>app.getPath('userData')</code> 指到 <code>%USERPROFILE%\.fluyt\data\&lt;id&gt;</code>——标准应用照常读
+              设好应用名，把 <code>app.getPath('userData')</code> 指到 <code>~/.fluyt/data/&lt;id&gt;</code>——标准应用照常读
               <code>userData</code>，压根不用知道 Fluyt 存在。
             </li>
             <li>
-              把可选的 <code>icon.ico</code> 展到 <code>%USERPROFILE%\.fluyt\icons\&lt;id&gt;.ico</code>，再给每个窗口设上这个应用自己的
-              Windows 任务栏身份。
+              把可选的 <code>icon.ico</code> 展到 <code>~/.fluyt/icons/&lt;id&gt;.ico</code>（Linux 上是
+              <code>icon.png</code>），再给每个窗口设上这个应用自己的任务栏 / 桌面身份。
             </li>
             <li>
-              直接从 <code>%USERPROFILE%\.fluyt\apps\&lt;id&gt;</code> 运行你 <code>package.json</code> 里的
-              <code>main</code>。
+              直接从 <code>~/.fluyt/apps/&lt;id&gt;</code> 运行你 <code>package.json</code> 里的
+              <code>main</code>，带上应用自己的参数和身份。
             </li>
             <li>
-              启动时不解包：装好的目录就是构建产物，启动只读清单和应用自己的文件。
+              启动时不解包：装好的应用目录就是解压好的包，启动只读元数据和应用自己的文件。
             </li>
           </ol>
           <p>
@@ -221,20 +202,27 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
           </div>
 
           <h2 class="sub" id="rules">参考</h2>
-          <p>用户目录下长这样：</p>
-          <pre><code>%USERPROFILE%\.fluyt\
-  runtime\                     共享运行时（Fluyt Runtime.exe）
-  apps\&lt;id&gt;\                   已安装的应用目录（构建好的输出）
-  data\&lt;id&gt;\                    应用的 userData —— 卸载后保留
-  icons\&lt;id&gt;.ico                展平后的任务栏图标（仅当应用带 icon.ico）</code></pre>
+          <p>用户主目录下长这样：</p>
+          <pre><code>~/.fluyt/                       （Windows：%USERPROFILE%\.fluyt\）
+  apps/&lt;id&gt;/                   已安装的应用目录（.fluyt 解压所得）
+  data/&lt;id&gt;/                   应用的 userData —— 卸载后保留
+  icons/&lt;id&gt;.ico               展平后的 Windows 任务栏图标（仅当应用带 icon.ico）
+  icons/&lt;id&gt;.png               展平后的 Linux 桌面图标（仅当应用带 icon.png）
+  staging/                     Store 下载 / 安装暂存区
+  runtime.json                 运行时版本标记</code></pre>
+          <p>
+            运行时本身不在那棵树里：Windows 上在 <code>C:\Program Files</code>（所有用户）或
+            <code>%LocalAppData%\Programs</code>（当前用户）；Linux 上在 <code>/opt/fluyt</code>，入口是
+            <code>/usr/bin/fluyt-runtime</code>。
+          </p>
           <p>
             仓库里自带的 React 应用项目（依赖私有包 <code>@fluyt/app-kit</code>）稍微特殊：<code>fluyt build</code>
             会顺带跑 Vite/esbuild 构建，<code>fluyt dev</code> 用来开发调试。标准 Electron 应用只需要
-            <code>build</code> 和 <code>installer</code> 两步。
+            <code>build</code> 加 Fluyt Store 两步。
           </p>
 
           <p class="doc-foot">
-            本页的命令和输出与 2026-12-17 当时的 CLI 一致；长路径和安装器哈希用 <code>…</code> 省略。
+            本页的命令和输出与 0.5 的 CLI 一致；长路径用 <code>…</code> 省略。
           </p>
         </article>
       </div>
@@ -254,7 +242,7 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
               </svg>
               <span>Fluyt</span>
             </a>
-            <p>Electron 运行时只装一次，任何标准 Electron 应用都能装成很小的每用户应用。</p>
+            <p>Electron 运行时只装一次，Fluyt 应用以很小的 <code>.fluyt</code> 包经 Fluyt Store 安装管理。</p>
           </div>
           <div class="foot-cols">
             <div class="foot-col">
@@ -270,7 +258,7 @@ installer ready: C:\…\my-todo\release\apps\my-todo-Setup-0.1.0.exe</code></pre
         </div>
         <div class="foot-bottom">
           <span>Fluyt · MIT 许可</span>
-          <span>Electron 运行时 · Windows 预览</span>
+          <span>Electron 运行时 · Windows 与 Linux</span>
         </div>
       </div>
     </footer>

@@ -1,4 +1,4 @@
-/* Global styles of the fluyt runtime host. Everything goes through CSS variables so apps reuse the palette instead of picking their own. */
+/* Global styles shared by fluyt apps built with @fluyt/app-kit. Everything goes through CSS variables so apps reuse the palette instead of picking their own. */
 
 :root {
   --titlebar-h: 38px;
@@ -67,7 +67,7 @@ body {
   user-select: none;
 }
 
-/* reader prose needs selectable text */
+/* prose needs selectable text */
 .selectable {
   user-select: text;
 }

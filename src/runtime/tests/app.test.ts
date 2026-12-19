@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readAppManifest, resolveMainEntry, syncLinuxIcon, syncTaskbarIcon } from '../main/app'
+import { readAppInfo, resolveMainEntry, syncLinuxIcon, syncTaskbarIcon } from '../main/app'
 
-const manifest = { schemaVersion: 1, id: 'demo-app', name: 'Demo', version: '1.0.0' }
+const appInfo = { id: 'demo-app', name: 'Demo', version: '1.0.0' }
+const pkg = { name: 'demo-app', productName: 'Demo', version: '1.0.0', main: 'main.js' }
 
 function makeAppDir(entries: Record<string, string | Uint8Array>): string {
   const dir = mkdtempSync(join(tmpdir(), 'fluyt-app-'))
@@ -23,50 +24,57 @@ afterEach(() => {
 })
 
 describe('app', () => {
-  it('reads and validates the manifest from the app root', () => {
-    const dir = makeAppDir({ 'fluyt.json': JSON.stringify(manifest), 'package.json': '{}' })
-    expect(readAppManifest(dir).manifest).toEqual(manifest)
+  it('reads app info from package.json and optional fluyt.json', () => {
+    const dir = makeAppDir({ 'package.json': JSON.stringify(pkg), 'fluyt.json': JSON.stringify({ platforms: ['windows'] }) })
+    expect(readAppInfo(dir).app).toEqual({ ...appInfo, platforms: ['windows'] })
+    const plain = makeAppDir({ 'package.json': JSON.stringify(pkg) })
+    expect(readAppInfo(plain).app).toEqual(appInfo)
   })
 
-  it('rejects an app directory without a manifest', () => {
-    const dir = makeAppDir({ 'package.json': '{}' })
-    expect(() => readAppManifest(dir)).toThrow(/no fluyt\.json/)
+  it('rejects an app directory without package.json', () => {
+    const dir = makeAppDir({ 'fluyt.json': '{}' })
+    expect(() => readAppInfo(dir)).toThrow(/no package\.json/)
   })
 
-  it('rejects an invalid manifest', () => {
-    const dir = makeAppDir({ 'fluyt.json': JSON.stringify({ ...manifest, id: 'Bad' }) })
-    expect(() => readAppManifest(dir)).toThrow(/cannot run/)
+  it('rejects an invalid app', () => {
+    const dir = makeAppDir({ 'package.json': JSON.stringify({ ...pkg, name: 'Bad' }) })
+    expect(() => readAppInfo(dir)).toThrow(/cannot run/)
+  })
+
+  it('rejects an invalid fluyt.json', () => {
+    const dir = makeAppDir({ 'package.json': JSON.stringify(pkg), 'fluyt.json': JSON.stringify({ platform: 'windows' }) })
+    expect(() => readAppInfo(dir)).toThrow(/unknown field/)
   })
 
   it('rejects a missing app directory', () => {
-    expect(() => readAppManifest(join(home, 'nope'))).toThrow(/app directory not found/)
+    expect(() => readAppInfo(join(home, 'nope'))).toThrow(/app directory not found/)
   })
 
   it('flattens icon.ico when present and clears the flattened copy when absent', () => {
     const withIcon = makeAppDir({
-      'fluyt.json': JSON.stringify(manifest),
+      'package.json': JSON.stringify(pkg),
       'icon.ico': new Uint8Array([0, 0, 1, 0])
     })
     const flattened = join(home, 'icons', 'demo-app.ico')
-    expect(syncTaskbarIcon(withIcon, manifest)).toBe(flattened)
+    expect(syncTaskbarIcon(withIcon, appInfo)).toBe(flattened)
     expect(readFileSync(flattened)).toEqual(Buffer.from([0, 0, 1, 0]))
 
-    const withoutIcon = makeAppDir({ 'fluyt.json': JSON.stringify(manifest) })
-    expect(syncTaskbarIcon(withoutIcon, manifest)).toBeNull()
+    const withoutIcon = makeAppDir({ 'package.json': JSON.stringify(pkg) })
+    expect(syncTaskbarIcon(withoutIcon, appInfo)).toBeNull()
     expect(existsSync(flattened)).toBe(false)
   })
 
   it('flattens icon.png for Linux and clears the flattened copy when absent', () => {
     const withIcon = makeAppDir({
-      'fluyt.json': JSON.stringify(manifest),
+      'package.json': JSON.stringify(pkg),
       'icon.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47])
     })
     const flattened = join(home, 'icons', 'demo-app.png')
-    expect(syncLinuxIcon(withIcon, manifest)).toBe(flattened)
+    expect(syncLinuxIcon(withIcon, appInfo)).toBe(flattened)
     expect(readFileSync(flattened)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
 
-    const withoutIcon = makeAppDir({ 'fluyt.json': JSON.stringify(manifest) })
-    expect(syncLinuxIcon(withoutIcon, manifest)).toBeNull()
+    const withoutIcon = makeAppDir({ 'package.json': JSON.stringify(pkg) })
+    expect(syncLinuxIcon(withoutIcon, appInfo)).toBeNull()
     expect(existsSync(flattened)).toBe(false)
   })
 

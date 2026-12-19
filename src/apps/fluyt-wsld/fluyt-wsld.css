@@ -1,5 +1,5 @@
 /* wsld — pages: Containers (list left + detail/logs right), Images (a column of images + pull).
-   Colors and radii reuse the host's CSS variables and shared classes; this file only adds layout.
+   Colors and radii reuse the shared app-kit CSS variables and classes; this file only adds layout.
    The one exception is the three tones of the container status dots. */
 
 .wsld {
@@ -150,7 +150,7 @@
   border-color: var(--border-strong);
 }
 
-/* Status dots: three tones recognizable at a glance; the host's --ok / --danger are too grey, so a vivid set is pinned here.
+/* Status dots: three tones recognizable at a glance; the shared --ok / --danger are too grey, so a vivid set is pinned here.
    silver still reads on the dark background, and both themes share the same set. */
 .wsld__dot {
   width: 8px;

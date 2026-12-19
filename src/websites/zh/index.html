@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Fluyt · Electron 应用运行时</title>
-    <meta name="description" content="Fluyt 让 Electron 运行时只装一次，任何标准 Electron 应用都能装成很小的每用户应用。" />
+    <meta name="description" content="Fluyt 让 Electron 运行时只装一次，应用以很小的 .fluyt 包经 Fluyt Store 安装管理。" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4.2' fill='%23e2e1f1'/%3E%3Crect x='3.4' y='3' width='4.6' height='4.6' rx='1.3' fill='%23f86e51'/%3E%3Crect x='8.9' y='3' width='4.6' height='4.6' rx='1.3' fill='%2380b6a8'/%3E%3Ccircle cx='5.7' cy='10.6' r='2.3' fill='%2398a5e9'/%3E%3Crect x='8.9' y='8.3' width='4.6' height='4.6' rx='2' fill='%23eba6b8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="../assets/site.css" />
   </head>
@@ -35,16 +35,17 @@
       <section class="hero">
         <div class="wrap">
           <span class="badge reveal"><span class="dot" aria-hidden="true"></span>Electron 运行时 · 0.5</span>
-          <h1 class="reveal" style="--d: .06s">Electron 只装一次，<br /><span class="grad">应用只发一个很小的安装包。</span></h1>
+          <h1 class="reveal" style="--d: .06s">Electron 只装一次，<br /><span class="grad">应用只发一个很小的 .fluyt 包。</span></h1>
           <p class="lede reveal" style="--d: .12s">
-            每个 Electron 应用都自带一整套 Chromium、Node.js 和 V8，工具一多，光运行时就是好几个百兆。Fluyt
-            把这层公共部分收进一个只装一次的运行时里，应用只留自己的代码和依赖——照样是标准 Electron 应用，SDK 不用引。
+            每个 Electron 应用都自带一整套 Chromium、Node.js 和 V8。Fluyt 把这层公共部分收进一个只装一次的运行时里，
+            应用只用自己的代码和依赖打成一个很小的 <code>.fluyt</code> 包——照样是标准 Electron 应用，SDK 不用引。
+            安装和管理交给 Fluyt Store。
           </p>
           <div class="cta reveal" style="--d: .18s">
             <a class="btn primary" href="./develop.html">做一个自己的应用 →</a>
             <a class="btn ghost" href="#how">看看怎么工作</a>
           </div>
-          <p class="platform-note reveal" style="--d: .24s">目前支持 Windows，Linux 和 macOS 还在开发中。</p>
+          <p class="platform-note reveal" style="--d: .24s">目前支持 Windows 和 Linux，macOS 尚未适配。</p>
         </div>
       </section>
 
@@ -55,7 +56,7 @@
             <h2 class="sec">一份 Electron，所有应用一起用</h2>
             <p class="sec-lead">
               一个 Electron 应用，就是你的代码（加依赖）再塞一整套 Electron：Chromium、Node.js、V8 和 Electron
-              自己的 API。Fluyt 把这层公共的挪进一个只装一次的运行时，应用只留自己的代码。
+              自己的 API。Fluyt 把这层公共的挪进一个只装一次的运行时，应用只剩一个很小的 <code>.fluyt</code> 包。
             </p>
           </div>
 
@@ -117,7 +118,8 @@
           </div>
 
           <p class="how-note reveal" style="--d: .12s">
-            头一个应用替运行时买单，后面的应用基本就是零头：本仓库八个应用实测，运行时安装包 116 MB，单个应用的安装器只有 148–624 KB。
+            头一个安装替运行时买单，后面的应用基本就是零头：每个 Fluyt 应用只是一个很小的 <code>.fluyt</code> zip，
+            里面只有应用自己的文件和依赖。安装就是把它解压到 <code>~/.fluyt/apps</code>。
           </p>
         </div>
       </section>
@@ -141,10 +143,9 @@
             </div>
             <pre><code><span class="c"># 在你的 Electron 应用目录里 —— `electron .` 拉得起来的那个</span>
 npx @fluyt/cli build
-<span class="c"># → dist-apps/my-todo/</span>
+<span class="c"># → dist-apps/my-todo-0.1.0.fluyt</span>
 
-npx @fluyt/cli installer dist-apps/my-todo
-<span class="c"># → release/apps/my-todo-Setup-0.1.0.exe</span></code></pre>
+<span class="c"># 把 .fluyt 发布在 tap 里，或直接发给用户拖进 Fluyt Store</span></code></pre>
           </div>
 
           <div class="cards">
@@ -152,9 +153,9 @@ npx @fluyt/cli installer dist-apps/my-todo
               <div class="icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Z" /><path d="M3 7.5 12 12l9-4.5" /><path d="M12 12v9" /></svg>
               </div>
-              <div class="tag">应用目录</div>
-              <h3>没有归档这一层</h3>
-              <p><code>dist-apps/&lt;id&gt;/</code> 就是可运行的应用目录，原样复制，再加一份 <code>fluyt.json</code> 小清单——内容全由构建器从 <code>package.json</code> 投影出来。</p>
+              <div class="tag">包</div>
+              <h3>只有一个 .fluyt 文件</h3>
+              <p><code>fluyt build</code> 写出 <code>&lt;id&gt;-&lt;version&gt;.fluyt</code>，一个归档根下只有 <code>&lt;id&gt;/</code> 文件夹的 zip。解压到 <code>~/.fluyt/apps</code> 就是安装；Fluyt Store 负责安装并创建快捷方式。</p>
             </div>
             <div class="card reveal" style="--d: .1s">
               <div class="icon" aria-hidden="true">
@@ -170,7 +171,7 @@ npx @fluyt/cli installer dist-apps/my-todo
               </div>
               <div class="tag">身份</div>
               <h3>每个应用自己的数据和图标</h3>
-              <p>运行时把 <code>userData</code> 指到 <code>~\.fluyt\data\&lt;id&gt;</code>，任务栏图标和身份也各归各的。</p>
+              <p>运行时把 <code>userData</code> 指到 <code>~/.fluyt/data/&lt;id&gt;</code>，窗口的身份和图标也各归各的。</p>
             </div>
           </div>
         </div>
@@ -180,7 +181,7 @@ npx @fluyt/cli installer dist-apps/my-todo
         <div class="wrap">
           <div class="cta-panel reveal">
             <h2>动手做你的第一个应用</h2>
-            <p>从一个最小的标准 Electron 应用起步：代码自己写，其余的交给 <code>fluyt build</code>、<code>fluyt installer</code> 和共享运行时。</p>
+            <p>从一个最小的标准 Electron 应用起步：代码自己写，用 <code>fluyt build</code> 打成 <code>.fluyt</code> 包，再交给 Fluyt Store 安装分享。</p>
             <div class="cta">
               <a class="btn primary" href="./develop.html">看教程 →</a>
               <a class="btn ghost" href="#how">回看原理</a>
@@ -204,7 +205,7 @@ npx @fluyt/cli installer dist-apps/my-todo
               </svg>
               <span>Fluyt</span>
             </a>
-            <p>Electron 运行时只装一次，任何标准 Electron 应用都能装成很小的每用户应用。</p>
+            <p>Electron 运行时只装一次，Fluyt 应用以很小的 <code>.fluyt</code> 包经 Fluyt Store 安装管理。</p>
           </div>
           <div class="foot-cols">
             <div class="foot-col">
@@ -220,7 +221,7 @@ npx @fluyt/cli installer dist-apps/my-todo
         </div>
         <div class="foot-bottom">
           <span>Fluyt · MIT 许可</span>
-          <span>Electron 运行时 · Windows 预览</span>
+          <span>Electron 运行时 · Windows 与 Linux</span>
         </div>
       </div>
     </footer>
