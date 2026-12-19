@@ -3,14 +3,15 @@
 # installer lands in release/ at the repo root.
 #
 # The runtime installs either for all users under C:\Program Files or for the current user
-# under %LocalAppData%\Programs (electron-builder's default assisted-installer mode page).
+# under %LocalAppData%\Programs; the first wizard page offers exactly these two directories
+# as radio buttons (no custom directory picker).
 # Artifact naming follows the runtime: fluyt-runtime-Setup-<version>-x64.exe, and the main
-# exe is Fluyt Runtime.exe (the target of every app shortcut). The wizard and its own welcome
+# exe is Fluyt Runtime.exe (the target of every app shortcut). The wizard and its first-page
 # prose are bilingual (language dialog, auto-defaulted by the system UI language; zh_CN first
 # = the silent default); the runtime itself has no UI of its own. The package also carries
 # the built Fluyt Store payload: the installer lays it into ~\.fluyt\apps\fluyt-store on
-# first install (keeping any existing Store) and creates its shortcuts; every other app is
-# installed through Fluyt Store.
+# every install/upgrade (replacing any existing Store) and creates its shortcuts; every other
+# app is installed through Fluyt Store.
 
 appId: dev.xyzwp.fluyt
 productName: Fluyt Runtime
@@ -28,9 +29,9 @@ files:
   - assets/icon.png
 
 # The installer keeps the runtime payload pure: resources/ carries app.asar only. The built
-# Fluyt Store directory is bundled next to the runtime only as a first-install payload (moved
-# into ~\.fluyt\apps\fluyt-store by customInstall in build/installer.nsh; no app lives inside
-# resources/). verify-installer pins both sides of that boundary.
+# Fluyt Store directory is bundled next to the runtime as a payload (replaced into
+# ~\.fluyt\apps\fluyt-store by customInstall in build/installer.nsh on every install; no app
+# lives inside resources/). verify-installer pins both sides of that boundary.
 
 compression: maximum
 
@@ -51,9 +52,10 @@ nsis:
   # runtime with no app directory just prints usage.
   # false → electron-builder defines HIDE_RUN_AFTER_FINISH, removing StartApp from the finish page.
   runAfterFinish: false
-  # Assisted installer: perMachine: false keeps the all-users / current-user choice page, so
+  # Assisted installer: perMachine: false keeps the all-users / current-user scope machinery, so
   # the installer lands in C:\Program Files for all users or %LocalAppData%\Programs for the
-  # current user. No custom directory picker; the mode page's standard defaults apply.
+  # current user. customWelcomePage renders those two fixed directories as radio buttons and
+  # customInstallMode skips the stock mode page — never a custom directory picker.
   perMachine: false
   allowToChangeInstallationDirectory: false
   include: installer.nsh
@@ -73,8 +75,8 @@ nsis:
 
 # Linux (Debian family) runtime: electron-builder only produces the unpacked directory
 # (release/linux-unpacked); code/make-deb.mjs wraps it into a system-level .deb with the
-# runtime in /opt/fluyt, /usr/bin/fluyt-runtime, the Fluyt Store first-launch seed under
-# /usr/share/fluyt and the /usr/bin/fluyt-store bootstrap wrapper. Per-user apps and data
+# runtime in /opt/fluyt, /usr/bin/fluyt-runtime, the Fluyt Store seed under
+# /usr/share/fluyt and the /usr/bin/fluyt-store seed-sync wrapper. Per-user apps and data
 # stay under ~/.fluyt; every other app is installed through Fluyt Store.
 linux:
   executableName: fluyt-runtime

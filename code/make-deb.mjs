@@ -9,17 +9,22 @@
  * Layout:
  *   /opt/fluyt/                         Electron runtime (resources/app.asar only)
  *   /usr/bin/fluyt-runtime -> /opt/fluyt/fluyt-runtime
- *   /usr/bin/fluyt-store                per-user bootstrap wrapper for Fluyt Store
- *   /usr/share/fluyt/fluyt-store/       first-launch Store seed
+ *   /usr/bin/fluyt-store                per-user launcher and Store seed sync wrapper
+ *   /usr/share/fluyt/fluyt-store/       Store seed bundled with this runtime version
+ *   /usr/share/fluyt/fluyt-store.seed   seed content stamp (changes on every package rebuild)
  *   /usr/share/applications/fluyt-fluyt-store.desktop
  *   /usr/share/icons/hicolor/256x256/apps/fluyt-runtime.png
  *
  * The package is built with dpkg-deb directly so the install paths are exact and no fpm
- * download is needed. First-launch seeding happens in the wrapper (system packages cannot
- * write into each user's home); an existing ~/.fluyt/apps/fluyt-store is always kept.
+ * download is needed. Seeding happens in the per-user wrapper (system packages cannot write
+ * into each user's home): on the first launch after each package install/upgrade the stamp
+ * changes and the wrapper replaces ~/.fluyt/apps/fluyt-store with the bundled seed (data
+ * under ~/.fluyt/data/fluyt-store is kept); launches with an unchanged stamp keep the
+ * installed Store, including versions updated from the tap.
  */
 
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   chmodSync,
   copyFileSync,
@@ -35,7 +40,7 @@ import {
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { debFileName, debianVersion } from './runtime-artifact.mjs'
 
@@ -69,6 +74,29 @@ function dirSize(dir) {
     else total += lstatSync(full).size
   }
   return total
+}
+
+function treeDigest(dir) {
+  const hash = createHash('sha256')
+  const walk = (current) => {
+    const entries = readdirSync(current, { withFileTypes: true }).sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+    )
+    for (const entry of entries) {
+      const full = join(current, entry.name)
+      const rel = relative(dir, full).replace(/\\/g, '/')
+      if (entry.isDirectory()) {
+        hash.update(`d ${rel}\0`)
+        walk(full)
+      } else {
+        hash.update(`f ${rel}\0`)
+        hash.update(readFileSync(full))
+        hash.update('\0')
+      }
+    }
+  }
+  walk(dir)
+  return hash.digest('hex')
 }
 
 const flags = parseArgs(process.argv.slice(2))
@@ -123,6 +151,7 @@ try {
   const seedDir = join(root, 'usr', 'share', 'fluyt', 'fluyt-store')
   mkdirSync(dirname(seedDir), { recursive: true })
   cpSync(storeDir, seedDir, { recursive: true, dereference: true })
+  writeFileSync(join(root, 'usr', 'share', 'fluyt', 'fluyt-store.seed'), `${treeDigest(storeDir)}\n`, 'utf8')
 
   const applicationsDir = join(root, 'usr', 'share', 'applications')
   mkdirSync(applicationsDir, { recursive: true })

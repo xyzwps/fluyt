@@ -9,7 +9,8 @@
 #   just dev <app>        以开发模式跑应用（Vite dev server + Electron；app 是 src/apps/fluyt-<app>）
 #   just start <id>       把 .fluyt 解包到 dist-apps/.run/<id> 并用 runtime 跑（最接近装好的 runtime）
 #   just shot [id]        用 runtime 的 --shot 截一帧（验"产物真能跑起来"）
-#   just build-runtime    打 runtime 安装包并自检（Windows NSIS / Linux .deb；包里内嵌 Fluyt Store 首次安装载荷）
+#   just build-runtime    打 runtime 安装包并自检（Windows NSIS / Linux .deb；包里内嵌随包 Fluyt Store）
+#   just build            清场后出完整发布物：runtime 包 + 全部应用 → release/（含 apps/ 与 tap-payload/）
 #   just release-payload  runtime 包 + 全部应用 → 安装包、release/apps 与 tap payload
 #   just merge-tap <dir>  把 release/tap-payload 合并进一个 tap 仓库检出
 #   just publish-missing  只把 npm 上还没有的版本推上去
@@ -109,8 +110,8 @@ build-runtime: clean-release build-store compile
 
 clean: clean-apps clean-release
 
-# 出一份可发布的 runtime 安装包（Windows NSIS / Linux .deb，内嵌 Fluyt Store 首次安装载荷）
-build: clean build-runtime
+# 出一份完整发布物：runtime 安装包 + 全部应用 .fluyt → release/（安装包、apps/ 与 tap-payload/）
+build: clean release-payload
 
 verify-installer:
     node code/verify-installer.mjs

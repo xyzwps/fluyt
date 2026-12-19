@@ -6,8 +6,8 @@
  *   2. whether it looks like a Windows NSIS installer or a Debian package (ar header + dpkg-deb metadata);
  *   3. whether the .sha256 next to it is written (for shipping against transfer tampering);
  *   4. whether the runtime payload stays pure — resources/ must not carry any app — while the
- *      bundled Fluyt Store first-install seed sits in its platform-specific place (Windows next to
- *      the runtime; Linux under /usr/share/fluyt/fluyt-store);
+ *      bundled Fluyt Store payload sits in its platform-specific place (Windows next to the
+ *      runtime; Linux under /usr/share/fluyt/fluyt-store with its seed stamp);
  *   5. whether the Linux package carries the expected system layout (/opt/fluyt, /usr/bin launchers,
  *      desktop entry) and no leftover install.sh / fluyt-apps;
  *   6. whether runtime's own output has no renderer target, and no launcher channel left in it.
@@ -77,8 +77,8 @@ if (process.platform === 'win32') {
    *
    * apps live under ~/.fluyt/apps/<id>, never inside the runtime's resources/. The one
    * package exception is Fluyt Store: the runtime installer carries the built Store directory
-   * next to the runtime as a first-install payload and moves it into apps\fluyt-store (or
-   * removes it when an existing Store is kept). Any app inside resources/ is still a regression.
+   * next to the runtime as the payload that replaces apps\fluyt-store on each install. Any app
+   * inside resources/ is still a regression.
    */
   const appsDir = existsSync(unpackedDir) ? join(unpackedDir, 'resources', 'fluyt-apps') : null
   if (appsDir && existsSync(appsDir)) {
@@ -94,7 +94,7 @@ if (process.platform === 'win32') {
   if (!existsSync(storePkg)) {
     fail('win-unpacked lacks the bundled Fluyt Store payload (fluyt-store/package.json); build it before packaging')
   }
-  console.log('✓ pure runtime  resources/ holds only app.asar and elevate.exe; Fluyt Store payload bundled for first install')
+  console.log('✓ pure runtime  resources/ holds only app.asar and elevate.exe; Fluyt Store payload bundled for install')
 } else if (process.platform === 'linux') {
   const debs = readdirSync(release).filter((n) => /^fluyt-runtime_.*_amd64\.deb$/.test(n))
   if (debs.length === 0) fail('no runtime .deb in release/, run just build-runtime first')
@@ -142,6 +142,7 @@ if (process.platform === 'win32') {
     'usr/bin/fluyt-runtime',
     'usr/bin/fluyt-store',
     'usr/share/fluyt/fluyt-store/package.json',
+    'usr/share/fluyt/fluyt-store.seed',
     'usr/share/applications/fluyt-fluyt-store.desktop',
     'usr/share/icons/hicolor/256x256/apps/fluyt-runtime.png'
   ]
@@ -174,6 +175,9 @@ if (process.platform === 'win32') {
     const wrapper = readFileSync(join(extracted, 'usr', 'bin', 'fluyt-store'), 'utf8')
     if (!wrapper.includes('FLUYT_STORE_SEED') || !wrapper.includes('/usr/share/fluyt/fluyt-store')) {
       fail(`${expected} /usr/bin/fluyt-store does not seed Store from /usr/share/fluyt/fluyt-store`)
+    }
+    if (!wrapper.includes('.fluyt-store-seed')) {
+      fail(`${expected} /usr/bin/fluyt-store does not replace Store when the seed stamp changes`)
     }
   } finally {
     rmSync(extracted, { recursive: true, force: true })

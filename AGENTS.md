@@ -14,10 +14,11 @@ fluyt（0.5 模型）是一个**共享 Electron 运行时**加一套**构建工�
 - `fluyt build` 把一个**可运行的 Electron 应用目录**校验后打包成 `<out>/<id>-<version>.fluyt`：
   一个 zip，归档根下只有一个名为 `<id>/` 的文件夹（里面是应用目录内容）。没有投影清单，也没有 `.fluyt` 之外的包格式。
   安装就是解压到 `~/.fluyt/apps`，得到 `~/.fluyt/apps/<id>/`；手动解压也能用（只是没有快捷方式），打开 Fluyt Store 可重建快捷方式。
-- **runtime 包携带 Fluyt Store 首次安装载荷**：Windows 安装器（辅助向导，让用户选所有用户 `C:\Program Files` 或当前用户
-  `%LocalAppData%\Programs`）把随包的 `fluyt-store` 铺进 `$PROFILE\.fluyt\apps\fluyt-store` 并建桌面 / 开始菜单快捷方式；
-  Linux `.deb` 把 Store 种子放在 `/usr/share/fluyt/fluyt-store`，`/usr/bin/fluyt-store` 启动包装器在首次启动时铺进当前用户的
-  `~/.fluyt/apps/fluyt-store/`（已有 Store 保留，之后由 Store 自升级），并用 `/usr/share/applications/fluyt-fluyt-store.desktop`
+- **runtime 包携带 Fluyt Store 并随安装替换**：Windows 安装器（辅助向导，让用户选所有用户 `C:\Program Files` 或当前用户
+  `%LocalAppData%\Programs`）每次安装/升级都把随包的 `fluyt-store` 覆盖进 `$PROFILE\.fluyt\apps\fluyt-store` 并建桌面 / 开始菜单快捷方式；
+  Linux `.deb` 把 Store 种子放在 `/usr/share/fluyt/fluyt-store`，并用内容戳 `/usr/share/fluyt/fluyt-store.seed` 标记随包版本，
+  `/usr/bin/fluyt-store` 启动包装器在戳变化后的首次启动把种子覆盖进当前用户的 `~/.fluyt/apps/fluyt-store/`
+  （Store 自升级的版本在戳不变时保留；覆盖时保留 `data/fluyt-store`），并用 `/usr/share/applications/fluyt-fluyt-store.desktop`
   提供启动器。**其余应用只通过 Fluyt Store 安装 / 升级 / 卸载**；没有管理应用的命令行，也没有独立的每应用安装器。
 - 装一次 runtime（也是 Electron），从应用快捷方式 / 启动器启动时由它从已安装的应用目录加载：校验 `package.json` + 可选 `fluyt.json`、
   把 `userData` 指到每个应用自己的数据目录、补上 Windows 任务栏身份 / Linux desktop name，然后把应用自己的 main 入口 import 进来。
@@ -52,7 +53,7 @@ just typecheck         类型检查（tsconfig.node.json）
 just check             typecheck + test
 just build-store       构建 Fluyt Store（src/apps/fluyt-store/dist 与 dist-apps/fluyt-store-*.fluyt）
 just build-runtime     构建 Fluyt Store 载荷并打 runtime 包（Windows NSIS / Linux .deb，输出 release/）后自检
-just build             clean → build-runtime
+just build             clean → release-payload（runtime 包 + 全部应用 → release/ 的安装包、apps/ 与 tap-payload/）
 just verify-installer  出包自检
 just publish           contract → cli 依次发 npm（先 build-libs）
 just publish-missing   只把 npm 上还没有的版本推上去（发布 workflow 用，重复跑安全）
@@ -78,7 +79,7 @@ src/shared/app-kit   @fluyt/app-kit   内部共享的应用侧壳层（私有，
 src/shared/components @fluyt/components 内部共享组件库（Radix + Tailwind）
 src/cli              @fluyt/cli       build（构建 React 应用 / 校验纯 JS 应用并打包成 .fluyt）与 dev
 src/runtime          @fluyt/runtime   共享运行时：启动器（读 package.json + 可选 fluyt.json → 数据目录 → 身份 → import 应用 main）；
-                                      安装包内嵌 Fluyt Store 首次安装载荷（Windows 安装器 / Linux .deb 包装器铺进 apps/fluyt-store）
+                                      安装包内嵌随包 Fluyt Store（Windows 安装器 / Linux .deb 包装器铺进或替换 apps/fluyt-store）
 src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @fluyt/cli / 依赖与 build、start 脚本）
                     纯 JS 应用（hello-world）源码就是可运行目录；React 应用由 @fluyt/cli build 构建到 dist/ 再打包
                     fluyt-store 是 tap 客户端（后端在 utilityProcess 里：git 同步 tap、下载校验、装卸/升级/启动、拖入 .fluyt 安装、建快捷方式）
@@ -88,7 +89,7 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @fl
   `isInsideAppPath` / `tapAppsProblems` / `tapRuntimeProblems` / `tapEntryMatchProblems` / `compareVersions`），
   不再"两侧各写一遍、用例钉相等"。
 - runtime **不认识任何具体应用**，应用不依赖 runtime；runtime 进程不 import 应用（安装包只把构建好的
-  `fluyt-store` 当作首次安装载荷带上：Windows 安装器 / Linux `/usr/bin/fluyt-store` 包装器铺进 `apps/fluyt-store`）。
+  `fluyt-store` 当作随包 Store 带上：Windows 安装器 / Linux `/usr/bin/fluyt-store` 包装器铺进或替换 `apps/fluyt-store`）。
 - contract 与 cli 在 npm 发布线上（`@fluyt/cli` 的 bin 叫 `fluyt`）；runtime 是私有包，不进 npm。
 - 版本号的规矩见 [docs/version.md](docs/version.md)：根 `package.json` 与 `src/runtime/package.json` 同步；
   contract 与 cli 两件同步；应用版本各自独立。
@@ -146,8 +147,8 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @fl
   runtime 资产 Windows 是 NSIS 安装器、Linux 是系统级 `.deb`（`fluyt-runtime_<debian-version>_amd64.deb`；
   semver 预发布版本里的 `-` 在 Debian 版本里写成 `~`，如 `0.5.0-rc1` → `0.5.0~rc1`），tag 为 `runtime-v<version>`；
   已存在的 release 永不覆盖。
-- Linux `.deb` 里 runtime 在 `/opt/fluyt`，`/usr/bin/fluyt-runtime` 指向它，`/usr/bin/fluyt-store` 是首次启动种子包装器，
-  种子在 `/usr/share/fluyt/fluyt-store`，系统启动器是 `/usr/share/applications/fluyt-fluyt-store.desktop`；
+- Linux `.deb` 里 runtime 在 `/opt/fluyt`，`/usr/bin/fluyt-runtime` 指向它，`/usr/bin/fluyt-store` 是按种子戳同步并启动 Store 的包装器，
+  种子在 `/usr/share/fluyt/fluyt-store`（戳在 `/usr/share/fluyt/fluyt-store.seed`），系统启动器是 `/usr/share/applications/fluyt-fluyt-store.desktop`；
   每个用户的 apps/data 仍在 `~/.fluyt`。
 - Store 后端：`tap:load`（浅克隆/同步 tap 到 `data/fluyt-store/cache/tap`，失败时保留旧副本并给 warning）、
   `inventory:list`（扫 `apps/*/package.json` + 可选 `fluyt.json` 与 `runtime.json` 版本标记）、
@@ -168,8 +169,8 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @fl
   测试可用 `FLUYT_RUNTIME` 覆盖 runtime 路径）。
 - Windows 快捷方式与 HKCU 卸载项口径：桌面 + 开始菜单 `.lnk` 指向 runtime 可执行文件并带 `"<appDir>"` 参数
   （有 `icon.ico` 时作图标）；Store 安装应用时写注册表键 `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\fluyt-<id>`。
-  PowerShell 一律把参数写成 JSON spec 文件再 `-File`，不做字符串拼接。runtime 安装器的 `customInstall` 只为首次装好的
-  Store 建桌面/开始菜单快捷方式（不写 Store 卸载项），`customUnInstall` 删掉它们；`apps/fluyt-store` 与 `data/` 保留。
+  PowerShell 一律把参数写成 JSON spec 文件再 `-File`，不做字符串拼接。runtime 安装器的 `customInstall` 每次都用随包的
+  Store 覆盖 `apps/fluyt-store` 并建桌面/开始菜单快捷方式（不写 Store 卸载项），`customUnInstall` 删掉快捷方式；`apps/fluyt-store` 与 `data/` 保留。
 - 自升级与 runtime 升级流程需要在真机验证（本机不要替使用者跑安装器 / dpkg / pkexec；验证用临时 `FLUYT_HOME`、
   临时 `HOME` / `XDG_*` 或临时 `USERPROFILE`/`APPDATA`）。
 
@@ -177,16 +178,16 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @fl
 
 - `just build-runtime`：清 `release/` → 构建 `src/apps/fluyt-store/dist` 载荷 → 编译 → Windows 走 electron-builder
   `--win nsis`；Linux 走 `electron-builder --linux dir` 再用 `code/make-deb.mjs` 以 `dpkg-deb` 组装 `.deb`
-  （不依赖 fpm，落点精确）→ 自检并写 `.sha256`。产物是**共享 runtime + Fluyt Store 首次安装载荷**：
-  Windows 是辅助向导 NSIS 安装器（`perMachine: false`，保留"所有用户 / 当前用户"选择页，标准落点
-  `C:\Program Files` 或 `%LocalAppData%\Programs`），把随包的 `$INSTDIR\fluyt-store` 移到
-  `$PROFILE\.fluyt\apps\fluyt-store`（已有保留）后建快捷方式（细节以 `src/runtime/electron-builder.yml` 与
+  （不依赖 fpm，落点精确）→ 自检并写 `.sha256`。产物是**共享 runtime + 随包 Fluyt Store**：
+  Windows 是辅助向导 NSIS 安装器（首屏用两个单选目录让用户选，只有 `C:\Program Files` 或
+  `%LocalAppData%\Programs` 两个固定落点，不支持自定义目录），把随包的 `$INSTDIR\fluyt-store` 移到
+  `$PROFILE\.fluyt\apps\fluyt-store`（覆盖已有 Store）后建快捷方式（细节以 `src/runtime/electron-builder.yml` 与
   `src/runtime/build/installer.nsh` 为准）；Linux 是 `release/fluyt-runtime_<debian-version>_amd64.deb`
-  （`/opt/fluyt` + `/usr/bin/fluyt-runtime` 符号链接 + `/usr/bin/fluyt-store` 种子包装器 + `/usr/share/fluyt/fluyt-store`
-  种子 + 桌面项与图标；静态资产在 `src/runtime/build/linux/`，`DEBIAN/control` 与 postinst/postrm 由 `code/make-deb.mjs` 生成）。
+  （`/opt/fluyt` + `/usr/bin/fluyt-runtime` 符号链接 + `/usr/bin/fluyt-store` 种子同步包装器 + `/usr/share/fluyt/fluyt-store`
+  种子与 `/usr/share/fluyt/fluyt-store.seed` 戳 + 桌面项与图标；静态资产在 `src/runtime/build/linux/`，`DEBIAN/control` 与 postinst/postrm 由 `code/make-deb.mjs` 生成）。
   已装好的 runtime 资源目录只含 `resources/app.asar`，不含任何应用；Linux 不再有 `~/.fluyt/runtime/` 与 `install.sh`。
 - 不再有每应用安装器（CLI 的 `installer` 命令、workflow 的 Store bootstrap 安装器都已移除）；
-  除首次随 runtime 装好 / 种下的 Store 外，所有应用都通过 Store 从 tap 安装或拖入 `.fluyt` 安装。应用卸载只删应用目录与
+  除随 runtime 装好 / 同步的 Store 外，所有应用都通过 Store 从 tap 安装或拖入 `.fluyt` 安装。应用卸载只删应用目录与
   快捷方式/启动器，**`~/.fluyt/data/<id>` 保留**。
 - `just release-payload`：`build-runtime` + `build-apps` 之后，`code/make-release.mjs runtime-entry` 从
   `release/` 里找到当前平台（或两平台）runtime 产物写 `release/tap-payload/runtime.json`（同版本保留已有平台资产），

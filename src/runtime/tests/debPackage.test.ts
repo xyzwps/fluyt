@@ -35,7 +35,7 @@ function makeFixture(work: string): { unpacked: string; store: string; icon: str
 }
 
 describe('Linux runtime .deb', () => {
-  itLinux('builds the system package and seeds Store per user on first launch', () => {
+  itLinux('builds the system package and replaces Store when the seed changes', () => {
     const work = mkdtempSync(join(tmpdir(), 'fluyt-deb-package-'))
     try {
       const { unpacked, store, icon, out } = makeFixture(work)
@@ -81,6 +81,7 @@ describe('Linux runtime .deb', () => {
         'usr/bin/fluyt-runtime',
         'usr/bin/fluyt-store',
         'usr/share/fluyt/fluyt-store/package.json',
+        'usr/share/fluyt/fluyt-store.seed',
         'usr/share/applications/fluyt-fluyt-store.desktop',
         'usr/share/icons/hicolor/256x256/apps/fluyt-runtime.png'
       ]) {
@@ -95,6 +96,8 @@ describe('Linux runtime .deb', () => {
       expect(readFileSync(join(extracted, 'usr', 'share', 'applications', 'fluyt-fluyt-store.desktop'), 'utf8')).toContain(
         'Exec=/usr/bin/fluyt-store'
       )
+      const seedStampFile = join(extracted, 'usr', 'share', 'fluyt', 'fluyt-store.seed')
+      expect(readFileSync(seedStampFile, 'utf8').trim()).toMatch(/^[0-9a-f]{64}$/)
 
       const home = join(work, 'home')
       const argsFile = join(work, 'runtime-args.txt')
@@ -122,6 +125,13 @@ describe('Linux runtime .deb', () => {
       expect(second.status, second.stderr).toBe(0)
       expect(readFileSync(join(storeDir, 'keep.txt'), 'utf8')).toBe('existing store')
       expect(existsSync(join(storeDir, 'new-seed.txt'))).toBe(false)
+
+      writeFileSync(seedStampFile, 'refreshed-seed-stamp\n')
+      const third = spawnSync(wrapper, [], { env, encoding: 'utf8' })
+      expect(third.status, third.stderr).toBe(0)
+      expect(existsSync(join(storeDir, 'keep.txt'))).toBe(false)
+      expect(readFileSync(join(storeDir, 'new-seed.txt'), 'utf8')).toBe('new seed')
+      expect(readFileSync(join(home, 'apps', '.fluyt-store-seed'), 'utf8').trim()).toBe('refreshed-seed-stamp')
     } finally {
       rmSync(work, { recursive: true, force: true })
     }

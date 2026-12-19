@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import {
   APP_ID_PATTERN,
@@ -23,10 +23,12 @@ import * as winOps from './windowsOps'
 
 const STORE_APP_ID = 'fluyt-store'
 
-function requireSupportedPlatform(): void {
-  if (process.platform !== 'win32' && process.platform !== 'linux') {
+function requireSupportedPlatform(): PlatformId {
+  const platform = platformIdOf(process.platform)
+  if (platform !== 'windows' && platform !== 'linux') {
     throw new Error('this feature is only supported on Windows and Linux')
   }
+  return platform
 }
 
 /** The shared runtime executable: the one running this app, or the system launcher on Linux */
@@ -175,13 +177,11 @@ async function placeApp(env: BackendEnv, staged: string, app: AppInfo): Promise<
 }
 
 export async function installApp(sourceRaw: unknown, idRaw: unknown, env: BackendEnv): Promise<InstallResult> {
-  requireSupportedPlatform()
+  const current = requireSupportedPlatform()
   const id = requireId(idRaw)
   const tap = await loadTap(sourceRaw, env)
   const entry = tap.apps.find((a) => a.id === id)
   if (!entry) throw new Error(`app "${id}" is not in the tap`)
-
-  const current = platformIdOf(process.platform)
   if (entry.platforms !== undefined && entry.platforms.length > 0 && !entry.platforms.includes(current)) {
     throw new Error(`${entry.name} is not available for ${current}`)
   }
@@ -309,14 +309,12 @@ function isUnderProgramFiles(executable: string): boolean {
 }
 
 export async function upgradeRuntime(sourceRaw: unknown, env: BackendEnv): Promise<{ version: string }> {
-  requireSupportedPlatform()
+  const platform = requireSupportedPlatform()
   const runtimeExe = runtimeBinaryPath()
   if (!existsSync(runtimeExe)) throw runtimeMissingError(runtimeExe)
   const tap = await loadTap(sourceRaw, env)
   const entry = tap.runtime
   if (!entry || !entry.version) throw new Error('the tap has no runtime release (runtime.json)')
-
-  const platform = platformIdOf(process.platform) as PlatformId
   const asset = runtimeAssetFor(entry, platform)
   if (!asset) throw new Error(`the tap has no runtime package for ${platform}`)
 

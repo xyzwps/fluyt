@@ -57,11 +57,12 @@ src/apps/fluyt-store  Fluyt Store, the app manager (tap client + drag-and-drop .
 - `@fluyt/runtime` is private and not published to npm. Its packaged artifacts
   (`release/fluyt-runtime-Setup-*.exe` on Windows, `release/fluyt-runtime_<debian-version>_amd64.deb` on
   Linux) contain only `app.asar` with the compiled `out/main/index.js` inside `resources/`. The Windows
-  package also carries the built `fluyt-store` directory next to the runtime as a first-install payload: the
-  installer moves it into `~/.fluyt/apps/fluyt-store` (keeping an existing Store) and removes the payload from
-  the runtime directory. The Linux `.deb` installs the runtime under `/opt/fluyt`, provides
-  `/usr/bin/fluyt-runtime` and a `/usr/bin/fluyt-store` bootstrap wrapper (which seeds
-  `/usr/share/fluyt/fluyt-store` into `~/.fluyt/apps/fluyt-store` on first launch, keeping an existing Store),
+  package also carries the built `fluyt-store` directory next to the runtime: the installer moves it into
+  `~/.fluyt/apps/fluyt-store` on every install/upgrade (replacing any existing Store) and removes the payload
+  from the runtime directory. The Linux `.deb` installs the runtime under `/opt/fluyt`, provides
+  `/usr/bin/fluyt-runtime` and a `/usr/bin/fluyt-store` seed-sync wrapper (which replaces
+  `~/.fluyt/apps/fluyt-store` with `/usr/share/fluyt/fluyt-store` when the packaged seed stamp changes,
+  keeping `data/fluyt-store` and any Store version updated under an unchanged stamp),
   and ships `/usr/share/applications/fluyt-fluyt-store.desktop`. The runtime process itself never imports or
   names an app.
 
@@ -186,26 +187,29 @@ cache directory and provides:
   `pkexec dpkg -i` (asks for system authorization; polkit / `pkexec` is required), then reopens Store via the
   runtime. Progress and errors are logged in `data/fluyt-store/cache/*.log`.
 
-Fluyt Store is seeded from the runtime package: on Windows the installer moves the bundled Store directory into
-`~/.fluyt/apps/fluyt-store` and creates its shortcuts; on Linux the package ships the seed under
-`/usr/share/fluyt/fluyt-store` and `/usr/bin/fluyt-store` copies it into `~/.fluyt/apps/fluyt-store` on first
-launch, while a system `.desktop` entry provides the application launcher. An existing Store is kept in both
-cases. After that Store updates itself from the tap like any other app; there is no separate Store bootstrap
-installer and no per-app installer for other apps.
+Fluyt Store comes from the runtime package and is replaced whenever the runtime is installed or upgraded: on
+Windows the installer moves the bundled Store directory into `~/.fluyt/apps/fluyt-store` (replacing any existing
+Store) and creates its shortcuts; on Linux the package ships the seed under `/usr/share/fluyt/fluyt-store` with a
+content stamp `/usr/share/fluyt/fluyt-store.seed`, and `/usr/bin/fluyt-store` replaces `~/.fluyt/apps/fluyt-store`
+with the seed on the first launch after the stamp changes (an unchanged stamp keeps a self-updated Store), while a
+system `.desktop` entry provides the application launcher. Store data under `~/.fluyt/data/fluyt-store` is kept in
+all cases. Between runtime installs Store updates itself from the tap like any other app; there is no separate
+Store bootstrap installer and no per-app installer for other apps.
 
 ## Installers and distribution
 
-- Runtime package: on Windows an assisted NSIS installer (`fluyt-runtime-Setup-<version>-x64.exe`) offers all
-  users (`C:\Program Files`) or the current user (`%LocalAppData%\Programs`) through electron-builder's standard
-  install-mode page (no custom directory pinning) and carries the built Fluyt Store directory next to the
-  runtime. Its `customInstall` hook moves that payload into `~/.fluyt/apps/fluyt-store` when no Store is
-  installed yet, keeps an existing Store, removes the payload from the runtime directory, and creates Store's
+- Runtime package: on Windows an assisted NSIS installer (`fluyt-runtime-Setup-<version>-x64.exe`) offers exactly
+  two fixed directories on its first page — all users (`C:\Program Files`) or the current user
+  (`%LocalAppData%\Programs`) — with no custom directory picker, and carries the built Fluyt Store directory
+  next to the runtime. Its `customInstall` hook moves that payload into `~/.fluyt/apps/fluyt-store` on every
+  install/upgrade (replacing any existing Store), removes the payload from the runtime directory, and creates Store's
   Desktop + Start Menu shortcuts (target `Fluyt Runtime.exe "<storeDir>"`, `icon.ico` when present);
   `customUnInstall` removes those shortcuts while leaving `apps/` and `data/` untouched. On Linux a system
   `.deb` (`fluyt-runtime_<debian-version>_amd64.deb`) is assembled by `code/make-deb.mjs` from electron-builder's
   unpacked runtime and the built Store payload with `dpkg-deb`: the runtime lands in `/opt/fluyt`,
-  `/usr/bin/fluyt-runtime` links to it, `/usr/bin/fluyt-store` is the per-user first-launch seed wrapper,
-  `/usr/share/fluyt/fluyt-store` holds the seed, and `/usr/share/applications/fluyt-fluyt-store.desktop` plus the
+  `/usr/bin/fluyt-runtime` links to it, `/usr/bin/fluyt-store` is the per-user seed-sync wrapper,
+  `/usr/share/fluyt/fluyt-store` holds the seed (with `/usr/share/fluyt/fluyt-store.seed` as its content stamp),
+  and `/usr/share/applications/fluyt-fluyt-store.desktop` plus the
   hicolor icon provide the system launcher. Installing it needs admin rights once; per-user apps/data stay in
   `~/.fluyt` and the runtime package itself carries no per-user runtime under `~/.fluyt/runtime`. `resources/`
   stays pure runtime (`app.asar` only).
@@ -236,7 +240,7 @@ quits. `just shot <id>` builds the runtime and all apps, unpacks the newest `dis
 ## Tests
 
 Vitest suites cover the contract shape rules and config checks, the builder's `.fluyt` packaging and refusals, the
-Debian runtime package assembly and bootstrap wrapper (`code/make-deb.mjs`: system layout, first-launch Store
-seed, existing Store kept), and the runtime's package.json/config reading / taskbar-icon sync / path-escape
+Debian runtime package assembly and seed-sync wrapper (`code/make-deb.mjs`: system layout, Store seed stamp,
+Store replaced when the stamp changes, unchanged stamp keeps the installed Store), and the runtime's package.json/config reading / taskbar-icon sync / path-escape
 refusal. The end-to-end proof is the sample app: build it into a `.fluyt`, unpack/launch it via the runtime,
 confirm the window renders and `app.getPath('userData')` resolves to `data/<id>` (`just shot`).

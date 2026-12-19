@@ -40,9 +40,10 @@ with `/usr/bin/fluyt-runtime`. When an app is started from its shortcut, the run
 `~/.fluyt/apps/<id>` (package.json + optional `fluyt.json`), points `app.getPath('userData')` at
 `~/.fluyt/data/<id>`, gives the window its own identity and icon (Windows taskbar identity /
 Linux `.desktop` name), and runs the app's own main entry. The runtime process knows no specific
-app; the runtime package only carries Fluyt Store as a first-install payload (the Windows
-installer moves `fluyt-store` into `~/.fluyt/apps/fluyt-store`; on Linux `/usr/bin/fluyt-store`
-copies the `/usr/share/fluyt/fluyt-store` seed there on first launch; an existing Store is kept).
+app; the runtime package carries Fluyt Store and refreshes it on every runtime install/upgrade
+(the Windows installer moves `fluyt-store` into `~/.fluyt/apps/fluyt-store`; on Linux
+`/usr/bin/fluyt-store` replaces it with the bundled Store after each package install/upgrade; a
+self-updated Store is replaced, while its data is kept).
 
 **One app, one process tree.** Each launched app is its own Electron app (no cross-app shared
 process, no single-instance forwarding). Multiple apps share the installed runtime files and
@@ -82,7 +83,7 @@ On Windows:
 
 1. **Install the runtime**: double-click `fluyt-runtime-Setup-<version>-x64.exe`. The wizard lets
    you install for all users (`C:\Program Files`) or only for you (`%LocalAppData%\Programs`). It
-   also installs **Fluyt Store** into your `~/.fluyt/apps/fluyt-store` (keeping an existing Store)
+   also installs **Fluyt Store** into your `~/.fluyt/apps/fluyt-store` (replacing any existing Store with the bundled version)
    and creates its Desktop + Start Menu shortcuts.
 2. **Install apps**: open **Fluyt Store** from its shortcut, browse the tap and install any app,
    or drag a `.fluyt` file into the window. Store lays each app directory into `~/.fluyt/apps/<id>/`
@@ -97,8 +98,8 @@ On Linux (Debian family; one admin authentication for the runtime package, per-u
    ```
    Semver prereleases use `~` in the Debian version (for example `0.5.0-rc1` is `0.5.0~rc1`). The package
    lays the shared runtime into `/opt/fluyt`, provides `/usr/bin/fluyt-runtime`, and installs the Fluyt Store
-   application launcher. On Store's first launch, `/usr/bin/fluyt-store` seeds Fluyt Store into the current
-   user's `~/.fluyt/apps/fluyt-store` (keeping an existing Store); per-user apps and data stay under
+   application launcher. After each package install/upgrade, launching `/usr/bin/fluyt-store` replaces the current
+   user's `~/.fluyt/apps/fluyt-store` with the bundled Store (data is kept); per-user apps and data stay under
    `~/.fluyt`.
 2. **Install apps**: open **Fluyt Store** from the applications launcher, browse the tap and install any app,
    or drag a `.fluyt` file into the window. Store lays each app directory into `~/.fluyt/apps/<id>/` and
@@ -147,7 +148,7 @@ just compile       # builds the runtime main process
 just dev wsld              # Vite dev server + Electron for a React app
 just start hello-world     # unpacks the .fluyt and runs it under the runtime
 just check         # typecheck + unit tests
-just build         # runtime package (Windows NSIS .exe / Linux .deb) with bundled Fluyt Store payload
+just build         # full release: runtime package + all apps (release/apps + tap-payload)
 ```
 
 `just` with no argument lists all recipes; [justfile](justfile) is the single source of truth for repo commands

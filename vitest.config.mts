@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitest/config'
 
-// Unit tests live under src/*/tests; apps are self-contained Electron apps, not vitest suites.
+// Unit tests live under src/**/tests.
 export default defineConfig({
   test: {
-    exclude: ['**/node_modules/**', '**/dist/**', 'src/apps/**']
+    include: ['src/**/tests/**/*.test.{ts,tsx}'],
+    exclude: ['**/node_modules/**', '**/dist/**']
   }
 })

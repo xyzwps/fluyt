@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import type { Dirent } from 'node:fs'
 import { access, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -199,7 +200,7 @@ export async function readInstalledRuntimeVersion(env: BackendEnv): Promise<stri
 export async function listInstalled(env: BackendEnv): Promise<Inventory> {
   const appsDir = join(env.home, 'apps')
   const apps: InstalledApp[] = []
-  let entries: Awaited<ReturnType<typeof readdir>> = []
+  let entries: Dirent[] = []
   try {
     entries = await readdir(appsDir, { withFileTypes: true })
   } catch (e) {
