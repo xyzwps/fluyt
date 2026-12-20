@@ -4,9 +4,9 @@ import { join } from 'node:path'
 
 /**
  * Linux desktop integration for Store-managed installs: freedesktop `.desktop` launchers in
- * `~/.local/share/applications` and the user's desktop directory, plus detached bash helpers
- * for self-update and system runtime (.deb) upgrades. Launchers target the system runtime
- * at `/usr/bin/fluyt-runtime` (override with `FLUYT_RUNTIME` for isolated tests).
+ * `~/.local/share/applications` and the user's desktop directory, plus the detached bash
+ * helper for Store self-update. Launchers target the system runtime at `/usr/bin/fluyt-runtime`
+ * (override with `FLUYT_RUNTIME` for isolated tests).
  */
 
 export interface LinuxEnv {
@@ -220,80 +220,6 @@ export function spawnSelfSwapHelper(
       runtimeExe: opts.runtimeExe,
       restartDir: opts.restartDir ?? '',
       logFile: join(env.cacheDir, opts.logName ?? 'self-update.log'),
-      waitPids: waitPids().join(' ')
-    },
-    env
-  )
-}
-
-const RUNTIME_UPGRADE_SCRIPT = `#!/usr/bin/env bash
-set -u
-SPEC_FILE="$1"
-DEB=""
-RUNTIME_EXE=""
-RESTART_DIR=""
-LOG_FILE=""
-WAIT_PIDS=""
-while IFS= read -r line || [ -n "$line" ]; do
-  key="\${line%%=*}"
-  value="\${line#*=}"
-  case "$key" in
-    deb) DEB="$value" ;;
-    runtimeExe) RUNTIME_EXE="$value" ;;
-    restartDir) RESTART_DIR="$value" ;;
-    logFile) LOG_FILE="$value" ;;
-    waitPids) WAIT_PIDS="$value" ;;
-  esac
-done < "$SPEC_FILE"
-
-log() {
-  if [ -n "$LOG_FILE" ]; then
-    printf '%s %s\\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$*" >> "$LOG_FILE" 2>/dev/null || true
-  fi
-}
-
-log "waiting for process(es) to exit: $WAIT_PIDS"
-deadline=$(( $(date +%s) + 120 ))
-while [ "$(date +%s)" -lt "$deadline" ]; do
-  alive=0
-  for pid in $WAIT_PIDS; do
-    if kill -0 "$pid" 2>/dev/null; then alive=1; fi
-  done
-  if [ "$alive" -eq 0 ]; then break; fi
-  sleep 0.3
-done
-
-if ! command -v pkexec >/dev/null 2>&1; then
-  log "ERROR pkexec is not installed; install polkit/pkexec to upgrade the runtime"
-  exit 1
-fi
-log "installing runtime package: $DEB"
-if ! pkexec env DEBIAN_FRONTEND=noninteractive dpkg -i "$DEB"; then
-  log "ERROR runtime package installation failed"
-  exit 1
-fi
-rm -f -- "$DEB" || true
-if [ -n "$RESTART_DIR" ] && [ -x "$RUNTIME_EXE" ] && [ -e "$RESTART_DIR" ]; then
-  log "starting runtime: $RESTART_DIR"
-  nohup "$RUNTIME_EXE" "$RESTART_DIR" >/dev/null 2>&1 &
-  disown 2>/dev/null || true
-fi
-log "done"
-`
-
-export function spawnRuntimeUpgradeHelper(
-  env: HelperEnv,
-  opts: { deb: string; runtimeExe: string; restartDir: string | null }
-): Promise<void> {
-  return spawnDetachedScript(
-    'runtime-upgrade.sh',
-    RUNTIME_UPGRADE_SCRIPT,
-    'runtime-upgrade.spec',
-    {
-      deb: opts.deb,
-      runtimeExe: opts.runtimeExe,
-      restartDir: opts.restartDir ?? '',
-      logFile: join(env.cacheDir, 'runtime-upgrade.log'),
       waitPids: waitPids().join(' ')
     },
     env

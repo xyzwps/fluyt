@@ -7,17 +7,13 @@ import {
   FLUYT_CONFIG_NAME,
   appProblems,
   badAppId,
-  compareVersions,
   platformIdOf,
   platformIssue,
-  runtimeAssetFor,
-  tapEntryMatchProblems,
   type AppInfo,
-  type PlatformId,
-  type TapAppEntry
+  type PlatformId
 } from '@fluyt/contract'
-import { downloadVerified, extractZip } from './download'
-import { loadTap, readInstalledApp, readInstalledRuntimeVersion, type BackendEnv } from './tapOps'
+import { extractZip } from './zip'
+import { readInstalledApp, type BackendEnv } from './inventory'
 import * as linuxOps from './linuxOps'
 import * as winOps from './windowsOps'
 
@@ -83,8 +79,8 @@ function requireId(raw: unknown): string {
   return raw
 }
 
-/** The unpacked app directory must be a runnable fluyt app matching its tap entry when given */
-async function validateUnpackedApp(appDir: string, entry?: TapAppEntry): Promise<AppInfo> {
+/** The unpacked app directory must be a runnable fluyt app */
+async function validateUnpackedApp(appDir: string): Promise<AppInfo> {
   let packageJson: unknown
   try {
     packageJson = JSON.parse(await readFile(join(appDir, 'package.json'), 'utf8'))
@@ -105,12 +101,6 @@ async function validateUnpackedApp(appDir: string, entry?: TapAppEntry): Promise
     throw new Error(`the package is not a valid fluyt app:\n${check.problems.join('\n')}`)
   }
   const app = check.app
-  if (entry !== undefined) {
-    const mismatches = tapEntryMatchProblems(app, entry)
-    if (mismatches.length > 0) {
-      throw new Error(`the downloaded app does not match the tap entry:\n${mismatches.join('\n')}`)
-    }
-  }
   const root = resolve(appDir)
   const mainPath = resolve(root, ...check.main.split('/'))
   if (!mainPath.startsWith(root + sep)) {
@@ -122,10 +112,7 @@ async function validateUnpackedApp(appDir: string, entry?: TapAppEntry): Promise
   return app
 }
 
-async function resolvePackagedApp(
-  extractRoot: string,
-  entry?: TapAppEntry
-): Promise<{ appDir: string; app: AppInfo }> {
+async function resolvePackagedApp(extractRoot: string): Promise<{ appDir: string; app: AppInfo }> {
   const items = await readdir(extractRoot, { withFileTypes: true })
   const folders = items.filter((item) => item.isDirectory())
   const files = items.filter((item) => !item.isDirectory())
@@ -134,7 +121,7 @@ async function resolvePackagedApp(
   }
   const folderName = folders[0]!.name
   const appDir = join(extractRoot, folderName)
-  const app = await validateUnpackedApp(appDir, entry)
+  const app = await validateUnpackedApp(appDir)
   if (app.id !== folderName) {
     throw new Error(`the .fluyt package folder is "${folderName}", but its package.json name is "${app.id}"`)
   }
@@ -174,32 +161,6 @@ async function placeApp(env: BackendEnv, staged: string, app: AppInfo): Promise<
     appDir: target
   })
   return { id: app.id, name: app.name, version: app.version, restarting: false }
-}
-
-export async function installApp(sourceRaw: unknown, idRaw: unknown, env: BackendEnv): Promise<InstallResult> {
-  const current = requireSupportedPlatform()
-  const id = requireId(idRaw)
-  const tap = await loadTap(sourceRaw, env)
-  const entry = tap.apps.find((a) => a.id === id)
-  if (!entry) throw new Error(`app "${id}" is not in the tap`)
-  if (entry.platforms !== undefined && entry.platforms.length > 0 && !entry.platforms.includes(current)) {
-    throw new Error(`${entry.name} is not available for ${current}`)
-  }
-
-  const stagingRoot = join(env.home, 'staging')
-  const work = join(stagingRoot, `${id}-${Date.now()}-${process.pid}`)
-  await mkdir(work, { recursive: true })
-  try {
-    const zipFile = join(work, `${id}.fluyt`)
-    await downloadVerified(entry.url, { sha256: entry.sha256, size: entry.size }, zipFile)
-    const staged = join(work, 'app')
-    await extractZip(zipFile, staged)
-    await rm(zipFile, { force: true })
-    const { appDir, app } = await resolvePackagedApp(staged, entry)
-    return await placeApp(env, appDir, app)
-  } finally {
-    await rm(work, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }).catch(() => undefined)
-  }
 }
 
 /** Install a local `.fluyt` package (dropped into Store) */
@@ -298,67 +259,4 @@ export async function launchApp(idRaw: unknown, env: BackendEnv): Promise<void> 
   const child = spawn(runtimeExe, [dir], { detached: true, stdio: 'ignore' })
   child.on('error', () => undefined)
   child.unref()
-}
-
-function isUnderProgramFiles(executable: string): boolean {
-  const normalized = resolve(executable).toLowerCase()
-  const roots = [process.env.ProgramFiles, process.env.ProgramW6432, process.env['ProgramFiles(x86)']]
-    .filter((root): root is string => typeof root === 'string' && root !== '')
-    .map((root) => resolve(root).toLowerCase() + sep)
-  return roots.some((root) => normalized.startsWith(root))
-}
-
-export async function upgradeRuntime(sourceRaw: unknown, env: BackendEnv): Promise<{ version: string }> {
-  const platform = requireSupportedPlatform()
-  const runtimeExe = runtimeBinaryPath()
-  if (!existsSync(runtimeExe)) throw runtimeMissingError(runtimeExe)
-  const tap = await loadTap(sourceRaw, env)
-  const entry = tap.runtime
-  if (!entry || !entry.version) throw new Error('the tap has no runtime release (runtime.json)')
-  const asset = runtimeAssetFor(entry, platform)
-  if (!asset) throw new Error(`the tap has no runtime package for ${platform}`)
-
-  const installed = await readInstalledRuntimeVersion(env)
-  if (installed !== null) {
-    const cmp = compareVersions(entry.version, installed)
-    if (cmp !== null && cmp <= 0) throw new Error(`Fluyt Runtime is already at ${installed}`)
-  }
-
-  const staging = join(env.home, 'staging')
-  await mkdir(staging, { recursive: true })
-  const storeDir = join(env.home, 'apps', STORE_APP_ID)
-  const hasStore = (await readInstalledApp(storeDir)) !== null
-
-  if (process.platform === 'win32') {
-    const installer = join(staging, `fluyt-runtime-Setup-${entry.version}.exe`)
-    await rm(installer, { force: true }).catch(() => undefined)
-    await downloadVerified(asset.url, asset, installer)
-    try {
-      await winOps.spawnRuntimeUpgradeHelper(env, {
-        installer,
-        runtimeExe,
-        restartDir: hasStore ? storeDir : null,
-        allUsers: isUnderProgramFiles(runtimeExe)
-      })
-    } catch (e) {
-      await rm(installer, { force: true }).catch(() => undefined)
-      throw e
-    }
-    return { version: entry.version }
-  }
-
-  const deb = join(staging, `fluyt-runtime-${entry.version}-amd64.deb`)
-  await rm(deb, { force: true }).catch(() => undefined)
-  await downloadVerified(asset.url, asset, deb)
-  try {
-    await linuxOps.spawnRuntimeUpgradeHelper(env, {
-      deb,
-      runtimeExe,
-      restartDir: hasStore ? storeDir : null
-    })
-  } catch (e) {
-    await rm(deb, { force: true }).catch(() => undefined)
-    throw e
-  }
-  return { version: entry.version }
 }

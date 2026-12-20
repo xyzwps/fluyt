@@ -43,17 +43,11 @@ That is simple. So how do you publish, install and run it?
 
 ### Publish a Fluyt App
 
-There are two ways to publish:
-
-1. Update the app's information in the fluyt-tap repository
-2. Send the `.fluyt` file directly to users
+Send the `.fluyt` file directly to users.
 
 ### Install a Fluyt App
 
-There are two ways to install:
-
-1. Install from the app list in Fluyt Store
-2. Drag a `.fluyt` file into Fluyt Store to install it
+Drag a `.fluyt` file into Fluyt Store to install it (dropping a newer version of an installed app overwrites it).
 
 In short, Fluyt Apps are installed through Fluyt Store. Apps installed through Fluyt Store get desktop shortcuts (called differently on macOS and Linux; for simplicity we uniformly call them shortcuts here).
 

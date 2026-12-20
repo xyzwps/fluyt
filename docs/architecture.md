@@ -22,9 +22,10 @@ scaffold. Apps could only be developed inside that frame. 0.5 removes all of it:
   know: per-app identity, per-app `userData`, Windows taskbar grouping / Linux desktop name, and an optional
   screenshot hook. It launches the app's main entry straight from its installed directory. Everything else is
   the app's own Electron.
-- **Fluyt Store manages apps.** Fluyt Store installs apps from the tap or from `.fluyt` files dropped into its
-  window, creates shortcuts / desktop launchers, launches / upgrades / uninstalls apps, recreates shortcuts for
-  manually unzipped apps, and upgrades itself and the runtime. There is no command-line app manager.
+- **Fluyt Store manages apps.** Fluyt Store installs `.fluyt` files dropped into its window, creates
+  shortcuts / desktop launchers, launches / uninstalls apps, recreates shortcuts for manually unzipped
+  apps, and substitutes itself when a newer Store `.fluyt` is dropped in. There is no tap / app
+  download source and no command-line app manager.
 
 Removed from the public/developer surface on the `0.5.0-snapshot` branch: `fluyt-sdk`, the
 `create-fluyt-app` scaffold, the spec-book / `casecov` machinery, the 0.4 apps, the custom
@@ -42,7 +43,7 @@ src/shared/components @fluyt/components private shared component library (Radix 
 src/cli               @fluyt/cli        `build` + `dev` verbs, bin `fluyt`
 src/runtime           @fluyt/runtime    shared runtime (Electron main only, no preload/renderer)
 src/apps/<id>         explicit Electron app project (package.json with electron, @fluyt/cli, deps, build/start scripts)
-src/apps/fluyt-store  Fluyt Store, the app manager (tap client + drag-and-drop .fluyt installer)
+src/apps/fluyt-store  Fluyt Store, the app manager (drag-and-drop .fluyt installer + installed-app list)
 ```
 
 - `@fluyt/contract` is the single source of truth for "what a fluyt app looks like": app-id shape, platform
@@ -139,7 +140,7 @@ One tree, `fluytHome()` = `FLUYT_HOME` or `~/.fluyt` (source: `src/runtime/main/
   data/<id>/          app userData (settings, cookies, caches, app files)
   icons/<id>.ico      flattened Windows taskbar icon (only when the app carries icon.ico)
   icons/<id>.png      flattened Linux desktop icon (only when the app carries icon.png)
-  staging/            Store download/install scratch space (.fluyt packages, runtime .deb/installer, self-update ready dir)
+  staging/            Store install scratch space (.fluyt extraction, self-update ready dir)
   logs/
 ```
 
@@ -148,44 +149,38 @@ The runtime itself is not under `~/.fluyt`: Windows installs it under `C:\Progra
 `/usr/bin/fluyt-runtime`, while per-user apps, data, icons and `runtime.json` stay in `~/.fluyt`. Testing and
 screenshots should set `FLUYT_HOME` to a separate directory so verification never touches daily data.
 
-## Tap and Fluyt Store
+## Fluyt Store and distribution
 
-The tap is a git repository (default `git@github.com:xyzwps/fluyt-tap.git`; any mirror is just a different git
-address) holding `apps.json` (JSON array of app entries: `id`, `name`, `description?`, `version`, `platforms?`,
-`icon?`, `url`, `sha256`, `size`), `runtime.json` (`version`, `assets` keyed by platform with `url`/`sha256`/`size`)
-and `icons/<id>.ico`. `@fluyt/contract` owns the shapes (`tapAppsProblems`, `tapRuntimeProblems`,
-`runtimeAssetFor`, `tapEntryMatchProblems`, `compareVersions`), called by both the release tooling and Store.
-App assets are `.fluyt` packages (cross-platform zip with a single `<id>/` root folder); the runtime asset is
-the NSIS installer on Windows and the system `.deb` package on Linux (`fluyt-runtime_<debian-version>_amd64.deb`;
-semver prereleases use `~`, e.g. `0.5.0-rc1` is `0.5.0~rc1`).
+There is no tap / software source: apps are distributed as `.fluyt` files (cross-platform zip with a single
+`<id>/` root folder) that users drag into Fluyt Store. Runtime packages (the Windows NSIS installer and the
+Linux system `.deb`, `fluyt-runtime_<debian-version>_amd64.deb`, where semver prereleases use `~`, e.g.
+`0.5.0-rc1` is `0.5.0~rc1`) live in the GitHub Release `runtime-v<version>`; upgrading the runtime means
+re-running the newer installer / `.deb`.
 
-`src/apps/fluyt-store` is the client. Its backend (`backend.ts` → `backendCore.ts` + `tapOps.ts` +
-`storeOps.ts` + `windowsOps.ts` + `linuxOps.ts` + `download.ts`) shallow-clones/syncs the tap into the app's
-cache directory and provides:
+`src/apps/fluyt-store` is the app client. Its backend (`backend.ts` → `backendCore.ts` + `inventory.ts` +
+`storeOps.ts` + `windowsOps.ts` + `linuxOps.ts` + `zip.ts`) provides:
 
-- **Install / upgrade from the tap**: download the entry's `.fluyt` package, verify size + SHA-256, extract into
-  `staging/` with a zip-slip guard, require one `<id>/` root folder, validate `package.json` + optional
-  `fluyt.json` (`appProblems` + `tapEntryMatchProblems`) and the `main` entry, then swap into
-  `apps/<id>/` (old dir renamed aside, removed after success). Desktop and Start Menu shortcuts (Windows: target
-  the running `Fluyt Runtime.exe` with the app dir argument, app `icon.ico` when present, HKCU uninstall key
-  `fluyt-<id>`) or freedesktop `.desktop` launchers in `~/.local/share/applications` and the desktop dir
-  (Linux: `Exec` is `/usr/bin/fluyt-runtime "<appDir>"`, app `icon.png` when present).
-- **Install from a file**: `.fluyt` files dragged into the Store window are installed through the same
-  validate/extract/swap pipeline (the preload resolves the dropped file path via `webUtils.getPathForFile`).
+- **Install / upgrade from a file**: `.fluyt` files dragged into the Store window (the preload resolves the
+  dropped file path via `webUtils.getPathForFile`) are extracted into `staging/` with a zip-slip guard, required
+  to have one `<id>/` root folder, validated (`package.json` + optional `fluyt.json` via `appProblems` and the
+  `main` entry), then swapped into `apps/<id>/` (old dir renamed aside, removed after success). Desktop and
+  Start Menu shortcuts (Windows: target the running `Fluyt Runtime.exe` with the app dir argument, app `icon.ico`
+  when present, HKCU uninstall key `fluyt-<id>`) or freedesktop `.desktop` launchers in
+  `~/.local/share/applications` and the desktop dir (Linux: `Exec` is `/usr/bin/fluyt-runtime "<appDir>"`, app
+  `icon.png` when present) are written; dropping a newer version of an installed app overwrites it.
+- **Inventory**: scans `~/.fluyt/apps/*/package.json` (+ optional `fluyt.json`) and the `runtime.json`
+  version marker for the installed runtime version (display only; Store is offline and offers no runtime
+  upgrade).
 - **Create shortcut**: validates an already-installed app directory (`~/.fluyt/apps/<id>`, including apps
   manually unzipped there) and writes its shortcuts / launchers without re-installing.
 - **Uninstall**: removes the app directory, shortcuts/launchers and flattened `icons/<id>.ico`/`.png`; `data/<id>`
   is kept. Store itself cannot be uninstalled.
 - **Launch**: starts `Fluyt Runtime.exe "<appDir>"` (Windows: current `process.execPath`) or
   `/usr/bin/fluyt-runtime "<appDir>"` (Linux) detached.
-- **Self-update**: the same download/validate flow stages the new Store directory, then a detached helper
-  (PowerShell on Windows, bash on Linux) waits for Store's processes to exit, swaps the directories and
-  restarts the runtime on the new Store. Allowed only when Store is running from its installed directory.
-- **Runtime upgrade**: downloads + verifies the platform asset from `runtime.json`, then a detached helper waits
-  for Store to exit and either runs the NSIS installer silently (`/S` + `/allusers` or `/currentuser`; all-users
-  upgrades elevate through `Start-Process -Verb RunAs`) or installs the verified `.deb` through
-  `pkexec dpkg -i` (asks for system authorization; polkit / `pkexec` is required), then reopens Store via the
-  runtime. Progress and errors are logged in `data/fluyt-store/cache/*.log`.
+- **Self-update**: dropping a newer `fluyt-store-<version>.fluyt` stages the new Store directory, then a
+  detached helper (PowerShell on Windows, bash on Linux) waits for Store's processes to exit, swaps the
+  directories and restarts the runtime on the new Store. Allowed only when Store is running from its installed
+  directory. Helper logs are in `data/fluyt-store/cache/*.log`.
 
 Fluyt Store comes from the runtime package and is replaced whenever the runtime is installed or upgraded: on
 Windows the installer moves the bundled Store directory into `~/.fluyt/apps/fluyt-store` (replacing any existing
@@ -193,8 +188,7 @@ Store) and creates its shortcuts; on Linux the package ships the seed under `/us
 content stamp `/usr/share/fluyt/fluyt-store.seed`, and `/usr/bin/fluyt-store` replaces `~/.fluyt/apps/fluyt-store`
 with the seed on the first launch after the stamp changes (an unchanged stamp keeps a self-updated Store), while a
 system `.desktop` entry provides the application launcher. Store data under `~/.fluyt/data/fluyt-store` is kept in
-all cases. Between runtime installs Store updates itself from the tap like any other app; there is no separate
-Store bootstrap installer and no per-app installer for other apps.
+all cases. There is no Store bootstrap installer and no per-app installer for other apps.
 
 ## Installers and distribution
 
@@ -213,20 +207,19 @@ Store bootstrap installer and no per-app installer for other apps.
   hicolor icon provide the system launcher. Installing it needs admin rights once; per-user apps/data stay in
   `~/.fluyt` and the runtime package itself carries no per-user runtime under `~/.fluyt/runtime`. `resources/`
   stays pure runtime (`app.asar` only).
-- Other apps have no standalone installer: they are installed by Fluyt Store from `.fluyt` packages (tap
-  downloads or dropped files; package laid down in `~/.fluyt/apps/<id>/` with shortcuts/`.desktop` launchers), or
+- Other apps have no standalone installer: they are installed by Fluyt Store from `.fluyt` files dropped
+  into its window (package laid down in `~/.fluyt/apps/<id>/` with shortcuts/`.desktop` launchers), or
   manually unzipped into `~/.fluyt/apps` followed by "Create shortcut" in Store. Uninstall leaves `data/<id>`
   alone.
 - No code signing yet, so on Windows the first run is stopped once by SmartScreen.
-- Tap releases (`.github/workflows/release.yml`, manual `workflow_dispatch`): a Windows + Linux build matrix calls
+- Releases (`.github/workflows/release.yml`, manual `workflow_dispatch`): a Windows + Linux build matrix calls
   the repo scripts and binaries directly (`just` is only a local-dev entry point and is not installed on runners).
   Each build job builds the `fluyt-store` payload and then its runtime artifact; the publish job publishes
   `@fluyt/contract` and `@fluyt/cli` to npm when their version is not on the registry yet (`publish-missing.mjs`),
-  builds all apps (`@fluyt/cli build` / `make-release.mjs`), creates GitHub Releases tagged `runtime-v<version>`
-  and `app-<id>-v<version>` (assets: Windows `.exe` + Linux `.deb` runtime packages and each app's
-  `<id>-<version>.fluyt` + `.sha256`; existing tags are skipped and never overwritten), then merges
-  `release/tap-payload/` into the tap repository with `make-release.mjs merge-tap` and pushes it with the
-  `TAP_PUSH_TOKEN` PAT. Built app packages are copied to `release/apps/`. Secrets: `NPM_TOKEN`, `TAP_PUSH_TOKEN`.
+  builds all apps into `release/apps/` (`@fluyt/cli build`, with `.sha256`), and creates GitHub Releases tagged
+  `runtime-v<version>` and `app-<id>-v<version>` (assets: Windows `.exe` + Linux `.deb` runtime packages and each
+  app's `<id>-<version>.fluyt` + `.sha256`; existing tags are skipped and never overwritten). There is no tap
+  and old releases are not pruned. Secrets: `NPM_TOKEN`.
   GitHub Immutable Releases should be enabled on the repository so published release assets cannot be replaced.
 
 ## Screenshot mode
