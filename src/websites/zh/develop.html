@@ -167,8 +167,7 @@ packaged my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo-0.1.0.fluyt</code></
           </p>
           <p>
             既然安装只是解压，你也可以手动把 <code>.fluyt</code> 解压到 <code>~/.fluyt/apps</code>。这样装的应用不会自动
-            有快捷方式；打开 Fluyt Store 可以重建它的快捷方式。卸载会删掉应用目录和快捷方式/启动器，
-            <code>~/.fluyt/data/&lt;id&gt;</code> 原样保留。没有管理应用的命令行。
+            有快捷方式；打开 Fluyt Store 可以重建它的快捷方式。卸载会删掉应用目录和快捷方式/启动器，应用数据原样保留。没有管理应用的命令行。
           </p>
 
           <h2 class="sub" id="launch">第 4 步 · 运行时在启动时做什么</h2>
@@ -178,12 +177,10 @@ packaged my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo-0.1.0.fluyt</code></
           <ol>
             <li>读应用目录根上的 <code>package.json</code> 和可选 <code>fluyt.json</code> 并校验；平台不匹配就拒绝启动。</li>
             <li>
-              设好应用名，把 <code>app.getPath('userData')</code> 指到 <code>~/.fluyt/data/&lt;id&gt;</code>——标准应用照常读
-              <code>userData</code>，压根不用知道 Fluyt 存在。
+              设好应用名，给应用一个自己的 <code>userData</code> 目录——标准应用照常读 <code>userData</code>，压根不用知道 Fluyt 存在。
             </li>
             <li>
-              把可选的 <code>icon.ico</code> 展到 <code>~/.fluyt/icons/&lt;id&gt;.ico</code>（Linux 上是
-              <code>icon.png</code>），再给每个窗口设上这个应用自己的任务栏 / 桌面身份。
+              用应用可选的 <code>icon.ico</code>（Linux 上是 <code>icon.png</code>）给每个窗口设上这个应用自己的任务栏 / 桌面身份。
             </li>
             <li>
               直接从 <code>~/.fluyt/apps/&lt;id&gt;</code> 运行你 <code>package.json</code> 里的
@@ -204,12 +201,7 @@ packaged my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo-0.1.0.fluyt</code></
           <h2 class="sub" id="rules">参考</h2>
           <p>用户主目录下长这样：</p>
           <pre><code>~/.fluyt/                       （Windows：%USERPROFILE%\.fluyt\）
-  apps/&lt;id&gt;/                   已安装的应用目录（.fluyt 解压所得）
-  data/&lt;id&gt;/                   应用的 userData —— 卸载后保留
-  icons/&lt;id&gt;.ico               展平后的 Windows 任务栏图标（仅当应用带 icon.ico）
-  icons/&lt;id&gt;.png               展平后的 Linux 桌面图标（仅当应用带 icon.png）
-  staging/                     Store 下载 / 安装暂存区
-  runtime.json                 运行时版本标记</code></pre>
+  apps/&lt;id&gt;/                   已安装的应用目录（.fluyt 解压所得）</code></pre>
           <p>
             运行时本身不在那棵树里：Windows 上在 <code>C:\Program Files</code>（所有用户）或
             <code>%LocalAppData%\Programs</code>（当前用户）；Linux 上在 <code>/opt/fluyt</code>，入口是
