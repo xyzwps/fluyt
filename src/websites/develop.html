@@ -183,8 +183,8 @@ packaged my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo-0.1.0.fluyt</code></
           <p>
             Because installation is just unzipping, you can also unzip the <code>.fluyt</code> file into
             <code>~/.fluyt/apps</code> by hand. Such an install has no shortcut yet; open Fluyt Store and recreate the
-            app's shortcut there. Uninstalling removes the app directory and shortcut/launcher, and leaves
-            <code>~/.fluyt/data/&lt;id&gt;</code> alone. There is no command-line app manager.
+            app's shortcut there. Uninstalling removes the app directory and shortcut/launcher and leaves the app's
+            user data alone. There is no command-line app manager.
           </p>
 
           <h2 class="sub" id="launch">Step 4 · What the runtime does at launch</h2>
@@ -198,13 +198,12 @@ packaged my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo-0.1.0.fluyt</code></
               validates them; refuses an app built for another platform.
             </li>
             <li>
-              Sets the app name and points <code>app.getPath('userData')</code> at
-              <code>~/.fluyt/data/&lt;id&gt;</code> — a standard app reading <code>userData</code> lands there without
-              knowing Fluyt exists.
+              Sets the app name and gives the app its own <code>userData</code> directory — a standard app reading
+              <code>userData</code> works without knowing Fluyt exists.
             </li>
             <li>
-              Flattens the optional <code>icon.ico</code> to <code>~/.fluyt/icons/&lt;id&gt;.ico</code> (and
-              <code>icon.png</code> on Linux) and gives every window the app's own taskbar / desktop identity.
+              Gives every window the app's own taskbar / desktop identity, using its optional <code>icon.ico</code>
+              (<code>icon.png</code> on Linux).
             </li>
             <li>
               Runs your <code>package.json</code> <code>main</code> straight from <code>~/.fluyt/apps/&lt;id&gt;</code>,
@@ -228,12 +227,7 @@ packaged my-todo@0.1.0 → C:\…\my-todo\dist-apps\my-todo-0.1.0.fluyt</code></
           <h2 class="sub" id="rules">Reference</h2>
           <p>Where things live under the user's home:</p>
           <pre><code>~/.fluyt/                       (Windows: %USERPROFILE%\.fluyt\)
-  apps/&lt;id&gt;/                    installed app directory (unzipped from .fluyt)
-  data/&lt;id&gt;/                    your app's userData — survives uninstall
-  icons/&lt;id&gt;.ico                flattened Windows taskbar icon (only when the app carries icon.ico)
-  icons/&lt;id&gt;.png                flattened Linux desktop icon (only when the app carries icon.png)
-  staging/                      Store download / install scratch space
-  runtime.json                  runtime version marker</code></pre>
+  apps/&lt;id&gt;/                    installed app directory (unzipped from .fluyt)</code></pre>
           <p>
             The runtime itself lives outside that tree: on Windows under <code>C:\Program Files</code> (all users)
             or <code>%LocalAppData%\Programs</code> (current user); on Linux under <code>/opt/fluyt</code> with
