@@ -5,8 +5,8 @@ name: site
 # There is no build step — the branch root is a copy of src/websites plus `.nojekyll`.
 #
 # Secrets:
-#   SITE_DEPLOY_KEY   SSH private key whose public half is a write-enabled deploy key on
-#                     xyzwps/xyzwps.github.io
+#   TAP_PUSH_TOKEN   PAT with write access to xyzwps/xyzwps.github.io (reused from the old
+#                    tap step; same HTTPS-token push mechanism)
 
 on:
   push:
@@ -32,24 +32,20 @@ jobs:
       - name: Publish site to xyzwps/xyzwps.github.io (fluyt branch)
         shell: bash
         env:
-          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+          TAP_PUSH_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
           SOURCE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [ -z "${SITE_DEPLOY_KEY:-}" ]; then
-            echo "SITE_DEPLOY_KEY secret is missing" >&2
+          if [ -z "${TAP_PUSH_TOKEN:-}" ]; then
+            echo "TAP_PUSH_TOKEN secret is missing" >&2
             exit 1
           fi
-          mkdir -p "$HOME/.ssh"
-          printf '%s\n' "$SITE_DEPLOY_KEY" > "$HOME/.ssh/id_ed25519"
-          chmod 600 "$HOME/.ssh/id_ed25519"
-          ssh-keyscan github.com >> "$HOME/.ssh/known_hosts"
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           dest=$(mktemp -d)
           git -C "$dest" init -q
-          git -C "$dest" remote add origin git@github.com:xyzwps/xyzwps.github.io.git
+          git -C "$dest" remote add origin "https://x-access-token:${TAP_PUSH_TOKEN}@github.com/xyzwps/xyzwps.github.io.git"
           if git -C "$dest" fetch -q --depth 1 origin fluyt; then
             git -C "$dest" checkout -q -B fluyt FETCH_HEAD
           else
