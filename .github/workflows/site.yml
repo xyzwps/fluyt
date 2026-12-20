@@ -1,0 +1,67 @@
+name: site
+
+# Publish the official site (src/websites) independently of `release.yml`: the static files
+# are pushed to the `fluyt` branch of xyzwps/xyzwps.github.io, which GitHub Pages serves.
+# There is no build step — the branch root is a copy of src/websites plus `.nojekyll`.
+#
+# Secrets:
+#   SITE_DEPLOY_KEY   SSH private key whose public half is a write-enabled deploy key on
+#                     xyzwps/xyzwps.github.io
+
+on:
+  push:
+    branches: [0.5.0]
+    paths:
+      - 'src/websites/**'
+      - '.github/workflows/site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish site to xyzwps/xyzwps.github.io (fluyt branch)
+        shell: bash
+        env:
+          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SITE_DEPLOY_KEY:-}" ]; then
+            echo "SITE_DEPLOY_KEY secret is missing" >&2
+            exit 1
+          fi
+          mkdir -p "$HOME/.ssh"
+          printf '%s\n' "$SITE_DEPLOY_KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          ssh-keyscan github.com >> "$HOME/.ssh/known_hosts"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          dest=$(mktemp -d)
+          git -C "$dest" init -q
+          git -C "$dest" remote add origin git@github.com:xyzwps/xyzwps.github.io.git
+          if git -C "$dest" fetch -q --depth 1 origin fluyt; then
+            git -C "$dest" checkout -q -B fluyt FETCH_HEAD
+          else
+            git -C "$dest" checkout -q -B fluyt
+          fi
+          find "$dest" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R src/websites/. "$dest/"
+          touch "$dest/.nojekyll"
+          git -C "$dest" add -A
+          if git -C "$dest" diff --cached --quiet; then
+            echo "site unchanged"
+          else
+            git -C "$dest" commit -q -m "fluyt site: ${SOURCE_SHA}"
+            git -C "$dest" push -q origin fluyt
+          fi

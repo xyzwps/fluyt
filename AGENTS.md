@@ -184,6 +184,9 @@ src/apps/<id>        显式 Electron 项目（package.json 声明 electron / @fl
   Windows `.exe` + Linux `.deb`，应用资产是 `release/apps/<id>-<version>.fluyt` + `.sha256`，tag 为
   `app-<id>-v<version>`）。没有 tap 同步，也不删旧 release。需要仓库 secret：`NPM_TOKEN`（npm 自动化 token）。
   建议在仓库设置里开启 Immutable Releases，锁死已发布资产。
+- `.github/workflows/site.yml`（独立于 release）：push 到 `0.5.0` 且改动 `src/websites/**` 或手工 `workflow_dispatch` 时，
+  把 `src/websites/` 静态文件（无构建步骤，加 `.nojekyll`）推到 `git@github.com:xyzwps/xyzwps.github.io.git` 的 `fluyt` 分支，
+  由 GitHub Pages 提供官网。需要仓库 secret `SITE_DEPLOY_KEY`（在 `xyzwps/xyzwps.github.io` 上具有写权限的 deploy key 私钥）。
 - `just publish-missing` 与 `just publish` 都按 npm registry 发；本地 `.npmrc` 指向私服时不要指望它直接发到
   npmjs，CI 里由 workflow 写 `~/.npmrc` 的 npmjs authToken。
 
