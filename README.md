@@ -5,14 +5,14 @@ The top-level design is [docs/fluyt.md](docs/fluyt.md):
 
 fluyt is a shared **Fluyt Runtime** (an Electron runtime you install once and all Fluyt apps on
 your machine share) plus a small **builder** (`@fluyt/cli`) that packages a standard Electron app
-directory into a `.fluyt` file. **Fluyt Store** is the Fluyt app that installs, updates and
-removes every other Fluyt app; it is installed together with Fluyt Runtime. Windows and Linux
+directory into a `.fluyt` file. **Fluyt Store** is the Fluyt app that installs and removes other Fluyt apps; it is installed
+together with Fluyt Runtime. Windows and Linux
 (Debian family / freedesktop desktops) are supported; macOS is not adapted yet.
 
 It addresses the age-old problem with personal tools: every new little tool means installing
 another Electron, opening another repo, configuring the build again — and after two uses you
 can't be bothered to open it. In fluyt, the runtime is installed once, each tool is a small
-`.fluyt` package, and every tool installs from Fluyt Store and leaves a shortcut behind.
+`.fluyt` package, and every tool is installed by dragging it into Fluyt Store, leaving a shortcut behind.
 
 ## The 0.5 model
 
@@ -54,10 +54,8 @@ shortcuts and uninstall entry — this data is **left alone**.
 
 ## Installing and running apps
 
-Apps are installed through **Fluyt Store** in two ways:
-
-1. Pick an app from the store's app list (the tap) and install it.
-2. Drag a `.fluyt` file into Fluyt Store.
+Drag a `.fluyt` file into **Fluyt Store** to install it. Dropping a newer version of an
+installed app overwrites it (upgrade).
 
 Installing from Fluyt Store also creates the app's desktop shortcut (called a launcher on Linux;
 we call them shortcuts uniformly). Installation itself is just unzipping into `~/.fluyt/apps`:
@@ -70,7 +68,7 @@ their shortcuts.
 | | Name | What it does |
 | --- | --- | --- |
 | `src/apps/*` | apps | Explicit Electron projects (`package.json` with `electron`, `@fluyt/cli`, app deps and `build`/`start` scripts): React apps built by `fluyt build` into `dist/`, plus the plain-JS sample `hello-world` |
-| `src/apps/fluyt-store` | Fluyt Store | The Fluyt app that manages other Fluyt apps from the tap or dropped `.fluyt` files |
+| `src/apps/fluyt-store` | Fluyt Store | The Fluyt app that manages other Fluyt apps (installs `.fluyt` files dragged into its window) |
 | `src/cli` | `@fluyt/cli` | `fluyt build` (build + package as `.fluyt`) and `fluyt dev` |
 | `src/runtime` | `@fluyt/runtime` | Shared runtime / launcher; its installer carries the Fluyt Store seed |
 | `src/shared/contract` | `@fluyt/contract` | App shape rules shared by builder, runtime, Store and release tooling |
@@ -85,9 +83,8 @@ On Windows:
    you install for all users (`C:\Program Files`) or only for you (`%LocalAppData%\Programs`). It
    also installs **Fluyt Store** into your `~/.fluyt/apps/fluyt-store` (replacing any existing Store with the bundled version)
    and creates its Desktop + Start Menu shortcuts.
-2. **Install apps**: open **Fluyt Store** from its shortcut, browse the tap and install any app,
-   or drag a `.fluyt` file into the window. Store lays each app directory into `~/.fluyt/apps/<id>/`
-   and creates its Desktop + Start Menu shortcuts.
+2. **Install apps**: open **Fluyt Store** from its shortcut and drag a `.fluyt` file into the window.
+   Store lays each app directory into `~/.fluyt/apps/<id>/` and creates its Desktop + Start Menu shortcuts.
 3. **Open an app**: double-click the shortcut — the window opens directly, no confirmation gates.
 
 On Linux (Debian family; one admin authentication for the runtime package, per-user apps/data need no root):
@@ -101,14 +98,14 @@ On Linux (Debian family; one admin authentication for the runtime package, per-u
    application launcher. After each package install/upgrade, launching `/usr/bin/fluyt-store` replaces the current
    user's `~/.fluyt/apps/fluyt-store` with the bundled Store (data is kept); per-user apps and data stay under
    `~/.fluyt`.
-2. **Install apps**: open **Fluyt Store** from the applications launcher, browse the tap and install any app,
-   or drag a `.fluyt` file into the window. Store lays each app directory into `~/.fluyt/apps/<id>/` and
-   writes `fluyt-<id>.desktop` launchers into `~/.local/share/applications` and the user's desktop directory.
+2. **Install apps**: open **Fluyt Store** from the applications launcher and drag a `.fluyt` file into the
+   window. Store lays each app directory into `~/.fluyt/apps/<id>/` and writes `fluyt-<id>.desktop` launchers
+   into `~/.local/share/applications` and the user's desktop directory.
 3. **Open an app**: start it from the desktop/application launcher — the window opens directly.
 
-Runtime upgrades from inside Store download the new package (Windows installer or Linux `.deb`) and
-install it with the right privilege level (Windows all-users installs elevate; Linux uses
-`pkexec`/`dpkg`), then reopen Store when finished.
+To upgrade the runtime, run the newer runtime package (Windows installer or Linux `.deb`) again; the Store
+itself does not download anything. Dragging a newer `fluyt-store-<version>.fluyt` into Store updates Store
+in place.
 
 There is no code signing, so on Windows the first run gets stopped once by SmartScreen — click "Run anyway".
 
@@ -127,8 +124,7 @@ npm i -D @fluyt/cli
 npx fluyt build <app-dir> --out dist-apps   # writes dist-apps/<id>-<version>.fluyt
 ```
 
-Publish the `.fluyt` by updating the app entry in the `fluyt-tap` repository, or send the `.fluyt` file
-directly to users (they drag it into Fluyt Store). In this repo the sample app runs with:
+Publish the `.fluyt` by sending it directly to users (they drag it into Fluyt Store). In this repo the sample app runs with:
 
 ```bash
 just build-apps                            # packages src/apps/* into dist-apps/<id>-<version>.fluyt
@@ -148,7 +144,7 @@ just compile       # builds the runtime main process
 just dev wsld              # Vite dev server + Electron for a React app
 just start hello-world     # unpacks the .fluyt and runs it under the runtime
 just check         # typecheck + unit tests
-just build         # full release: runtime package + all apps (release/apps + tap-payload)
+just build         # full release: runtime package → release/, all apps → dist-apps/
 ```
 
 `just` with no argument lists all recipes; [justfile](justfile) is the single source of truth for repo commands

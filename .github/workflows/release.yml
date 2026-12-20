@@ -1,20 +1,20 @@
 name: release
 
 # Manual release: publish the npm base packages if their version is new, build the runtime
-# (bundling Fluyt Store for first install) on Windows and Linux, publish per-artifact GitHub
-# Releases (skipping tags that already exist), and merge the entries into the tap repository.
+# (bundling Fluyt Store for first install) on Windows and Linux, build every app into a
+# `.fluyt` package, and publish per-artifact GitHub Releases (skipping tags that already
+# exist). There is no tap: apps are distributed as `.fluyt` files dropped into Fluyt Store.
 #
 # Secrets:
 #   NPM_TOKEN      npmjs automation token for @fluyt/contract + @fluyt/cli
-#   TAP_PUSH_TOKEN PAT with contents:write on xyzwps/fluyt-tap
 #
 # Release tags (never overwritten; a re-run skips the ones that exist):
 #   runtime-v<version>        fluyt-runtime-Setup-<version>-x64.exe
 #                             fluyt-runtime_<debian-version>_amd64.deb (+ .sha256 each,
 #                             Debian versions turn semver prerelease '-' into '~');
 #                             installing the runtime also seeds its bundled Fluyt Store
-#   app-<id>-v<version>       <id>-<version>.fluyt (+ .sha256); all other apps are installed
-#                             through Fluyt Store
+#   app-<id>-v<version>       <id>-<version>.fluyt (+ .sha256), meant to be downloaded and
+#                             dropped into Fluyt Store
 #
 # The steps call the repo scripts and binaries directly; `just` is a local-dev convenience
 # and is not installed on GitHub runners.
@@ -136,17 +136,18 @@ jobs:
           node code/build-libs.mjs
           node code/publish-missing.mjs
 
-      - name: Build apps and assemble the release payload
+      - name: Build apps into .fluyt packages
         shell: bash
         run: |
           set -euo pipefail
           node code/build-libs.mjs
-          rm -rf dist-apps
+          rm -rf release/apps
+          mkdir -p release/apps
           for dir in src/apps/*/; do
-            node src/cli/bin/fluyt.mjs build "$dir" --out dist-apps
+            node src/cli/bin/fluyt.mjs build "$dir" --out release/apps
           done
-          node code/make-release.mjs runtime-entry
-          node code/make-release.mjs apps-payload
+          (cd release/apps && for file in *.fluyt; do sha256sum "$file" > "$file.sha256"; done)
+          ls -l release/apps
 
       - name: Publish GitHub Releases (skip existing tags)
         shell: bash
@@ -185,28 +186,4 @@ jobs:
               "release/apps/${id}-${version}.fluyt" \
               "release/apps/${id}-${version}.fluyt.sha256"
             gh release edit "$tag" --draft=false
-          done < <(node -p "require('./release/tap-payload/apps.json').map((e) => e.id + ' ' + e.version).join('\\n')")
-
-      - name: Update the tap repository
-        shell: bash
-        env:
-          TAP_PUSH_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${TAP_PUSH_TOKEN:-}" ]; then
-            echo "TAP_PUSH_TOKEN secret is missing" >&2
-            exit 1
-          fi
-          rm -rf ../fluyt-tap
-          git clone "https://x-access-token:${TAP_PUSH_TOKEN}@github.com/xyzwps/fluyt-tap.git" ../fluyt-tap
-          node code/make-release.mjs merge-tap --tap ../fluyt-tap --payload release/tap-payload
-          cd ../fluyt-tap
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "tap is already up to date"
-          else
-            git commit -m "Update tap: runtime + apps $(date -u +%Y-%m-%d)"
-            git push
-          fi
+          done < <(node -e "const fs = require('fs'); for (const dir of fs.readdirSync('src/apps')) { const pkg = JSON.parse(fs.readFileSync('src/apps/' + dir + '/package.json', 'utf8')); console.log(pkg.name + ' ' + pkg.version) }")

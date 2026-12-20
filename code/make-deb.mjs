@@ -20,7 +20,7 @@
  * into each user's home): on the first launch after each package install/upgrade the stamp
  * changes and the wrapper replaces ~/.fluyt/apps/fluyt-store with the bundled seed (data
  * under ~/.fluyt/data/fluyt-store is kept); launches with an unchanged stamp keep the
- * installed Store, including versions updated from the tap.
+ * installed Store, including versions self-updated in place.
  */
 
 import { spawnSync } from 'node:child_process'

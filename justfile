@@ -10,9 +10,7 @@
 #   just start <id>       把 .fluyt 解包到 dist-apps/.run/<id> 并用 runtime 跑（最接近装好的 runtime）
 #   just shot [id]        用 runtime 的 --shot 截一帧（验"产物真能跑起来"）
 #   just build-runtime    打 runtime 安装包并自检（Windows NSIS / Linux .deb；包里内嵌随包 Fluyt Store）
-#   just build            清场后出完整发布物：runtime 包 + 全部应用 → release/（含 apps/ 与 tap-payload/）
-#   just release-payload  runtime 包 + 全部应用 → 安装包、release/apps 与 tap payload
-#   just merge-tap <dir>  把 release/tap-payload 合并进一个 tap 仓库检出
+#   just build            清场后出完整发布物：runtime 安装包 → release/，全部应用 .fluyt → dist-apps/
 #   just publish-missing  只把 npm 上还没有的版本推上去
 #   just check            提交前一轮（类型 + 单测）
 
@@ -110,17 +108,8 @@ build-runtime: clean-release build-store compile
 
 clean: clean-apps clean-release
 
-# 出一份完整发布物：runtime 安装包 + 全部应用 .fluyt → release/（安装包、apps/ 与 tap-payload/）
-build: clean release-payload
+# 出一份完整发布物：runtime 安装包 → release/，全部应用 .fluyt → dist-apps/
+build: clean build-runtime build-apps
 
 verify-installer:
     node code/verify-installer.mjs
-
-# 发布载荷：runtime 包 + 全部应用构建 → release/ 里的安装包、应用 .fluyt 与 tap payload（tap-payload/）
-release-payload: build-runtime build-apps
-    node code/make-release.mjs runtime-entry
-    node code/make-release.mjs apps-payload
-
-# 把 release/tap-payload 合并进一个 tap 仓库检出（apps.json 数组按 id 合并，runtime.json 同版本合并平台资产，icons 复制）
-merge-tap dir:
-    node code/make-release.mjs merge-tap --tap "{{dir}}" --payload release/tap-payload

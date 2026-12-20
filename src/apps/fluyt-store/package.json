@@ -3,7 +3,7 @@
   "productName": "Fluyt Store",
   "version": "0.1.0",
   "private": true,
-  "description": "Store: install and manage Fluyt apps from the tap or from .fluyt files",
+  "description": "Store: install fluyt apps from .fluyt files and manage installed apps",
   "main": "dist/main.js",
   "scripts": {
     "dev": "fluyt dev",

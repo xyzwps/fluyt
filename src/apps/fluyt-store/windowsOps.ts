@@ -4,10 +4,11 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 /**
- * Windows shell integration for Store-managed installs: desktop + Start Menu shortcuts and
- * the per-user uninstall registry entry for installed apps (the runtime installer writes
- * only Fluyt Store's own shortcuts). All PowerShell is fed a JSON spec file (no string
- * interpolation), so display names and paths survive quoting and non-ASCII text.
+ * Windows shell integration for Store-managed installs: desktop + Start Menu shortcuts,
+ * the per-user uninstall registry entry for installed apps, and the detached self-swap
+ * helper for Store self-update (the runtime installer writes only Fluyt Store's own
+ * shortcuts). All PowerShell is fed a JSON spec file (no string interpolation), so display
+ * names and paths survive quoting and non-ASCII text.
  */
 
 const POWERSHELL = 'powershell.exe'
@@ -186,45 +187,6 @@ function waitPids(): number[] {
   return [...ids]
 }
 
-const RUNTIME_UPGRADE_SCRIPT = `
-param([Parameter(Mandatory=$true)][string]$SpecFile)
-$ErrorActionPreference = 'Stop'
-$spec = Get-Content -LiteralPath $SpecFile -Raw -Encoding UTF8 | ConvertFrom-Json
-function Write-Log([string]$line) {
-  try { Add-Content -LiteralPath $spec.logFile -Value ((Get-Date).ToString('s') + ' ' + $line) -Encoding UTF8 } catch { }
-}
-try {
-  Write-Log ("waiting for process(es) to exit: " + ($spec.waitPids -join ', '))
-  $deadline = (Get-Date).AddSeconds(120)
-  while ((Get-Date) -lt $deadline) {
-    $alive = $false
-    foreach ($procId in @($spec.waitPids)) {
-      if (Get-Process -Id ([int]$procId) -ErrorAction SilentlyContinue) { $alive = $true }
-    }
-    if (-not $alive) { break }
-    Start-Sleep -Milliseconds 300
-  }
-  Write-Log ("running installer: " + $spec.installer + " allUsers=" + $spec.allUsers)
-  $installArgs = @('/S')
-  if ($spec.allUsers) { $installArgs += '/allusers' } else { $installArgs += '/currentuser' }
-  if ($spec.allUsers) {
-    $p = Start-Process -FilePath $spec.installer -ArgumentList $installArgs -Verb RunAs -Wait -PassThru
-  } else {
-    $p = Start-Process -FilePath $spec.installer -ArgumentList $installArgs -Wait -PassThru
-  }
-  Write-Log ("installer exit code: " + $p.ExitCode)
-  if ($p.ExitCode -ne 0) { throw ("installer failed with exit code " + $p.ExitCode) }
-  Remove-Item -LiteralPath $spec.installer -Force -ErrorAction SilentlyContinue
-  if ($spec.restartDir -and (Test-Path -LiteralPath $spec.restartDir) -and (Test-Path -LiteralPath $spec.runtimeExe)) {
-    Write-Log ("starting runtime: " + $spec.restartDir)
-    Start-Process -FilePath $spec.runtimeExe -ArgumentList ('"' + $spec.restartDir + '"')
-  }
-  Write-Log 'done'
-} catch {
-  Write-Log ("ERROR " + $_.Exception.Message)
-}
-`
-
 const SELF_SWAP_SCRIPT = `
 param([Parameter(Mandatory=$true)][string]$SpecFile)
 $ErrorActionPreference = 'Stop'
@@ -264,26 +226,6 @@ try {
   Write-Log ("ERROR " + $_.Exception.Message)
 }
 `
-
-export function spawnRuntimeUpgradeHelper(
-  env: HelperEnv,
-  opts: { installer: string; runtimeExe: string; restartDir: string | null; allUsers: boolean }
-): Promise<void> {
-  return spawnDetachedScript(
-    'runtime-upgrade.ps1',
-    RUNTIME_UPGRADE_SCRIPT,
-    'runtime-upgrade.json',
-    {
-      waitPids: waitPids(),
-      installer: opts.installer,
-      runtimeExe: opts.runtimeExe,
-      restartDir: opts.restartDir ?? '',
-      allUsers: opts.allUsers,
-      logFile: join(env.cacheDir, 'runtime-upgrade.log')
-    },
-    env
-  )
-}
 
 export function spawnSelfSwapHelper(
   env: HelperEnv,

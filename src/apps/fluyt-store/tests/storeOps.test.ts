@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
 import { handle } from '../backendCore'
-import type { BackendEnv } from '../tapOps'
+import type { BackendEnv } from '../inventory'
 
 vi.mock('../windowsOps', () => ({
   installShellIntegration: vi.fn(async () => undefined),

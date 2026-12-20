@@ -1,7 +1,7 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { handle } from './backendCore'
-import type { BackendEnv } from './tapOps'
+import type { BackendEnv } from './inventory'
 
 interface ParentPort {
   on(
